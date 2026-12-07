@@ -8,6 +8,10 @@ import { getSiteInductionStatus, isInductedAnywhere } from '../utils/siteInducti
 import { contractorMatchesKioskSignInSearch } from '../utils/kioskContractorSearch';
 import { getNzYmd } from '../utils/nzDates';
 import {
+  scheduleInductionNextReminderAfterCompletion,
+  scheduleInductionNextReminderAt,
+} from '../utils/inductionReminderSchedule';
+import {
   contractorDataCreate,
   contractorDataCreateForKiosk,
   contractorDataDelete,
@@ -163,14 +167,44 @@ const transformContractor = (dbContractor) => {
     attachments: dbContractor.attachments || [],
     createdAt: dbContractor.created_at,
     created_at: dbContractor.created_at,
+    inductionNextReminderAt: dbContractor.induction_next_reminder_at || null,
+    induction_next_reminder_at: dbContractor.induction_next_reminder_at || null,
+    inductionReminderSentAt: dbContractor.induction_reminder_sent_at || null,
+    induction_reminder_sent_at: dbContractor.induction_reminder_sent_at || null,
+    inductionReminderCount: dbContractor.induction_reminder_count ?? 0,
+    induction_reminder_count: dbContractor.induction_reminder_count ?? 0,
+    reportedNoLongerEmployedAt: dbContractor.reported_no_longer_employed_at || null,
+    reported_no_longer_employed_at: dbContractor.reported_no_longer_employed_at || null,
   };
 };
 
+function applyInductionReminderFieldsOnWrite(dbData) {
+  if (dbData.reported_no_longer_employed_at) {
+    dbData.induction_next_reminder_at = null;
+    return dbData;
+  }
+
+  if (dbData.induction_next_reminder_at !== undefined) {
+    return dbData;
+  }
+
+  const email = String(dbData.email || '').trim();
+  if (!email) {
+    return dbData;
+  }
+
+  dbData.induction_next_reminder_at = scheduleInductionNextReminderAt({
+    induction_expiry: dbData.induction_expiry,
+  });
+
+  return dbData;
+}
+
 const createContractorDirect = async (contractorData) => {
-  const dbData = {
+  const dbData = applyInductionReminderFieldsOnWrite({
     ...contractorData,
     service_ids: contractorData.service_ids || contractorData.serviceIds || contractorData.services || [],
-  };
+  });
 
   const { data, error } = await supabase.from('contractors').insert([dbData]).select();
   if (error) throw error;
@@ -331,6 +365,24 @@ const mapUpdatesToDb = (updates) => {
 
 const updateContractorDirect = async (contractorId, updates) => {
   const dbUpdates = mapUpdatesToDb(updates);
+  if (dbUpdates.reported_no_longer_employed_at) {
+    dbUpdates.induction_next_reminder_at = null;
+  } else if (
+    dbUpdates.reported_no_longer_employed_at === null
+    && dbUpdates.induction_next_reminder_at === undefined
+  ) {
+    dbUpdates.induction_next_reminder_at = scheduleInductionNextReminderAt({
+      induction_expiry: dbUpdates.induction_expiry,
+    });
+  } else if (
+    dbUpdates.induction_expiry !== undefined
+    && dbUpdates.induction_next_reminder_at === undefined
+    && !dbUpdates.reported_no_longer_employed_at
+  ) {
+    dbUpdates.induction_next_reminder_at = scheduleInductionNextReminderAt({
+      induction_expiry: dbUpdates.induction_expiry,
+    });
+  }
   const { data, error } = await supabase
     .from('contractors')
     .update(dbUpdates)
