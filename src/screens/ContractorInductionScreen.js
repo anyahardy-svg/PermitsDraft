@@ -53,6 +53,7 @@ import { sanitizePhoneInput, validateContractorPhone, normalizePhoneForSave } fr
 import { validateContractorFullName } from '../utils/contractorName';
 import { showUserAlert } from '../utils/showUserAlert';
 import { getNzIsoYearsFrom, getNzYmdYearsFrom } from '../utils/nzDates';
+import { buildInductionReminderAfterCompletion } from '../utils/inductionReminderSchedule';
 
 /**
  * ContractorInductionScreen - Simplified for single inductions table
@@ -451,6 +452,11 @@ export default function ContractorInductionScreen({
       siteIds: inductedSiteIds,
       siteIdToBusinessUnitId,
       expiresAt: expiryIso,
+    });
+
+    await updateContractor(contractorId, {
+      induction_next_reminder_at: buildInductionReminderAfterCompletion(),
+      reported_no_longer_employed_at: null,
     });
   };
 

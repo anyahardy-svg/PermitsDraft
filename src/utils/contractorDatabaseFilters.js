@@ -5,11 +5,19 @@ export function contractorHasAssignedCompany(contractor) {
   return Boolean(contractor?.company_id || contractor?.companyId);
 }
 
+export const CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT = 'reported_left';
+export const CONTRACTOR_EMPLOYMENT_FILTER_ACTIVE = 'active_only';
+
+export function contractorReportedNoLongerEmployed(contractor) {
+  return Boolean(contractor?.reported_no_longer_employed_at || contractor?.reportedNoLongerEmployedAt);
+}
+
 export function contractorPassesAdminFilters(contractor, {
   searchText = '',
   companyFilter = 'All',
   businessUnitFilter = 'All',
   siteFilter = 'All',
+  employmentFilter = 'All',
 } = {}) {
   const contractorEmail = contractor.email || '';
   const normalizedSearch = searchText.trim().toLowerCase();
@@ -33,5 +41,13 @@ export function contractorPassesAdminFilters(contractor, {
   const siteIds = contractor.siteIds || contractor.site_ids || [];
   const matchesSiteFilter = siteFilter === 'All' || siteIds.includes(siteFilter);
 
-  return matchesSearch && matchesCompanyFilter && matchesBusinessUnitFilter && matchesSiteFilter;
+  let matchesEmploymentFilter = true;
+  if (employmentFilter === CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT) {
+    matchesEmploymentFilter = contractorReportedNoLongerEmployed(contractor);
+  } else if (employmentFilter === CONTRACTOR_EMPLOYMENT_FILTER_ACTIVE) {
+    matchesEmploymentFilter = !contractorReportedNoLongerEmployed(contractor);
+  }
+
+  return matchesSearch && matchesCompanyFilter && matchesBusinessUnitFilter && matchesSiteFilter
+    && matchesEmploymentFilter;
 }

@@ -1,4 +1,5 @@
 const { getSupabaseAdmin } = require('../supabaseAdmin');
+const { buildInductionReminderAfterCompletion } = require('./inductionReminderSchedule');
 const { getNzIsoYearsFrom, getNzYmdYearsFrom } = require('./nzDates');
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
@@ -225,6 +226,16 @@ async function setContractorCompletedInductionsAdmin(contractorId, inductionIds 
   if (uniqueTargetIds.length > 0) {
     await syncSiteRecordsForInductions(admin, contractorId, uniqueTargetIds);
     await ensureContractorExpiry(admin, contractorId);
+    const { error: reminderError } = await admin
+      .from('contractors')
+      .update({
+        induction_next_reminder_at: buildInductionReminderAfterCompletion(),
+        reported_no_longer_employed_at: null,
+      })
+      .eq('id', contractorId);
+    if (reminderError) {
+      throw reminderError;
+    }
   }
 
   return uniqueTargetIds;

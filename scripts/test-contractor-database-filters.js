@@ -1,5 +1,6 @@
 const assert = require('assert');
 const {
+  CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT,
   CONTRACTOR_FILTER_NO_COMPANY,
   contractorPassesAdminFilters,
 } = require('../src/utils/contractorDatabaseFilters');
@@ -48,6 +49,17 @@ assert.strictEqual(
     companyFilter: 'Other Co',
     siteFilter: 'site-a',
   }),
+  false,
+);
+assert.strictEqual(
+  contractorPassesAdminFilters(
+    { ...baseContractor, reported_no_longer_employed_at: '2026-01-01T00:00:00.000Z' },
+    { employmentFilter: CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT },
+  ),
+  true,
+);
+assert.strictEqual(
+  contractorPassesAdminFilters(baseContractor, { employmentFilter: CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT }),
   false,
 );
 
