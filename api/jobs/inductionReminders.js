@@ -1,9 +1,8 @@
 const { getSupabaseAdmin } = require('../supabaseAdmin');
 const { applyInductionReminderQueryFilters } = require('../lib/inductionReminderEligibility');
 const {
-  buildMonthlyInductionReminderAt,
-  buildInductionReminderAfterCompletion,
-  isInductionExpiryValid,
+  buildIncompleteInductionReminderAt,
+  computeNextInductionReminderAt,
 } = require('../lib/inductionReminderSchedule');
 const {
   TEMPLATE_TYPE,
@@ -78,19 +77,9 @@ async function logEmailSend(adminClient, entry) {
   }
 }
 
-function computeNextReminderAt(contractor, sentAt = new Date()) {
-  if (isInductionExpiryValid(contractor.induction_expiry)) {
-    const expiryDate = new Date(`${contractor.induction_expiry}T00:00:00.000Z`);
-    const monthly = new Date(buildMonthlyInductionReminderAt(sentAt));
-    const next = monthly < expiryDate ? monthly : null;
-    return next ? next.toISOString() : null;
-  }
-  return buildMonthlyInductionReminderAt(sentAt);
-}
-
 async function markReminderSent(adminClient, contractor) {
   const sentAt = new Date();
-  const nextReminderAt = computeNextReminderAt(contractor, sentAt);
+  const nextReminderAt = computeNextInductionReminderAt(contractor, sentAt);
   const nextCount = (contractor.induction_reminder_count || 0) + 1;
 
   const { error } = await adminClient
@@ -111,7 +100,7 @@ async function deferReminder(adminClient, contractor, reason) {
   const { error } = await adminClient
     .from('contractors')
     .update({
-      induction_next_reminder_at: buildMonthlyInductionReminderAt(),
+      induction_next_reminder_at: buildIncompleteInductionReminderAt(),
     })
     .eq('id', contractor.id);
 
@@ -231,6 +220,5 @@ async function runInductionReminders({ dryRun = false, remainingQuota = 0 } = {}
 module.exports = {
   INDUCTION_TEMPLATE_TYPE: TEMPLATE_TYPE,
   runInductionReminders,
-  computeNextReminderAt,
-  buildInductionReminderAfterCompletion,
+  computeNextInductionReminderAt,
 };

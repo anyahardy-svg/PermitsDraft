@@ -14754,12 +14754,18 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                     style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 12, backgroundColor: '#D97706', borderRadius: 6 }}
                     onPress={async () => {
                       try {
-                        await updateContractor(currentContractor.id, { reported_no_longer_employed_at: null });
+                        const expiryForSchedule = selectedContractor?.induction_expiry
+                          || selectedContractor?.inductionExpiry
+                          || null;
+                        await updateContractor(currentContractor.id, {
+                          reported_no_longer_employed_at: null,
+                          ...(expiryForSchedule ? { induction_expiry: expiryForSchedule } : {}),
+                        });
                         const freshContractors = await listContractors();
                         setContractors(freshContractors);
                         setSelectedContractor((prev) => prev ? { ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null } : prev);
                         setCurrentContractor((prev) => ({ ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null }));
-                        window.alert('Cleared the "reported left" flag. Induction reminders will schedule again from the next monthly cycle.');
+                        window.alert('Cleared the "reported left" flag. Induction reminders will reschedule from this contractor\'s induction expiry (or monthly if not inducted).');
                       } catch (clearError) {
                         window.alert('Failed to clear flag: ' + clearError.message);
                       }

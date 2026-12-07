@@ -1,38 +1,41 @@
 const assert = require('assert');
 const {
-  buildMonthlyInductionReminderAt,
-  buildInductionReminderAfterCompletion,
+  buildIncompleteInductionReminderAt,
+  buildRenewalReminderAtFromExpiry,
   classifyInductionReminderKind,
-  INDUCTION_REMINDER_MONTHS_AFTER_COMPLETION,
+  computeNextInductionReminderAt,
+  scheduleInductionNextReminderAfterCompletion,
+  getInductionReminderIntervalDays,
 } = require('../api/lib/inductionReminderSchedule');
-function computeNextReminderAt(contractor, sentAt = new Date()) {
-  const { isInductionExpiryValid, buildMonthlyInductionReminderAt } = require('../api/lib/inductionReminderSchedule');
-  if (isInductionExpiryValid(contractor.induction_expiry)) {
-    const expiryDate = new Date(`${contractor.induction_expiry}T00:00:00.000Z`);
-    const monthly = new Date(buildMonthlyInductionReminderAt(sentAt));
-    const next = monthly < expiryDate ? monthly : null;
-    return next ? next.toISOString() : null;
-  }
-  return buildMonthlyInductionReminderAt(sentAt);
-}
 
 const monthAnchor = new Date('2026-01-15T12:00:00.000Z');
-const monthly = new Date(buildMonthlyInductionReminderAt(monthAnchor));
+const incomplete = new Date(buildIncompleteInductionReminderAt(monthAnchor));
 assert.strictEqual(
-  Math.round((monthly - monthAnchor) / (24 * 60 * 60 * 1000)),
-  30,
+  Math.round((incomplete - monthAnchor) / (24 * 60 * 60 * 1000)),
+  getInductionReminderIntervalDays(),
 );
 
-const afterCompletion = new Date(buildInductionReminderAfterCompletion(monthAnchor));
-assert.strictEqual(afterCompletion.getUTCMonth(), monthAnchor.getUTCMonth() + INDUCTION_REMINDER_MONTHS_AFTER_COMPLETION);
+const expiryYmd = '2027-01-15';
+const renewalFromExpiry = new Date(buildRenewalReminderAtFromExpiry(expiryYmd, monthAnchor));
+assert.ok(renewalFromExpiry < new Date(`${expiryYmd}T00:00:00.000Z`));
+
+const afterCompletion = new Date(
+  scheduleInductionNextReminderAfterCompletion({
+    completedAt: monthAnchor,
+    induction_expiry: expiryYmd,
+  }),
+);
+assert.strictEqual(afterCompletion.toISOString(), renewalFromExpiry.toISOString());
 
 assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2099-12-31' }), 'renewal');
 assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2020-01-01' }), 'incomplete');
 
-const nextForValid = computeNextReminderAt(
+const nextForValid = computeNextInductionReminderAt(
   { induction_expiry: '2099-06-01' },
   new Date('2026-01-01T00:00:00.000Z'),
 );
 assert.ok(nextForValid);
+
+assert.notStrictEqual(getInductionReminderIntervalDays(), undefined);
 
 console.log('induction reminder schedule tests passed');

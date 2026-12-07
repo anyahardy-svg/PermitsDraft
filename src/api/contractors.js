@@ -8,9 +8,8 @@ import { getSiteInductionStatus, isInductedAnywhere } from '../utils/siteInducti
 import { contractorMatchesKioskSignInSearch } from '../utils/kioskContractorSearch';
 import { getNzYmd } from '../utils/nzDates';
 import {
-  buildInductionReminderAfterCompletion,
-  buildMonthlyInductionReminderAt,
-  isInductionExpiryValid,
+  scheduleInductionNextReminderAfterCompletion,
+  scheduleInductionNextReminderAt,
 } from '../utils/inductionReminderSchedule';
 import {
   contractorDataCreate,
@@ -194,11 +193,9 @@ function applyInductionReminderFieldsOnWrite(dbData) {
     return dbData;
   }
 
-  if (isInductionExpiryValid(dbData.induction_expiry)) {
-    dbData.induction_next_reminder_at = buildInductionReminderAfterCompletion();
-  } else {
-    dbData.induction_next_reminder_at = buildMonthlyInductionReminderAt();
-  }
+  dbData.induction_next_reminder_at = scheduleInductionNextReminderAt({
+    induction_expiry: dbData.induction_expiry,
+  });
 
   return dbData;
 }
@@ -370,20 +367,21 @@ const updateContractorDirect = async (contractorId, updates) => {
   const dbUpdates = mapUpdatesToDb(updates);
   if (dbUpdates.reported_no_longer_employed_at) {
     dbUpdates.induction_next_reminder_at = null;
-  } else if (dbUpdates.reported_no_longer_employed_at === null) {
-    if (dbUpdates.induction_next_reminder_at === undefined) {
-      const email = String(dbUpdates.email || '').trim();
-      if (email || updates.email) {
-        dbUpdates.induction_next_reminder_at = buildMonthlyInductionReminderAt();
-      }
-    }
   } else if (
-    dbUpdates.induction_expiry
-    && isInductionExpiryValid(dbUpdates.induction_expiry)
+    dbUpdates.reported_no_longer_employed_at === null
+    && dbUpdates.induction_next_reminder_at === undefined
+  ) {
+    dbUpdates.induction_next_reminder_at = scheduleInductionNextReminderAt({
+      induction_expiry: dbUpdates.induction_expiry,
+    });
+  } else if (
+    dbUpdates.induction_expiry !== undefined
     && dbUpdates.induction_next_reminder_at === undefined
     && !dbUpdates.reported_no_longer_employed_at
   ) {
-    dbUpdates.induction_next_reminder_at = buildInductionReminderAfterCompletion();
+    dbUpdates.induction_next_reminder_at = scheduleInductionNextReminderAt({
+      induction_expiry: dbUpdates.induction_expiry,
+    });
   }
   const { data, error } = await supabase
     .from('contractors')
