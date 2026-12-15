@@ -225,14 +225,15 @@ export default function ManagerSignInsPanel({ siteId, siteName = 'site', onBack,
           onPress={handleExport}
           disabled={loading || results.length === 0}
           style={{
+            flexShrink: 0,
             paddingHorizontal: 10,
             paddingVertical: 6,
-            backgroundColor: 'rgba(255,255,255,0.2)',
+            backgroundColor: '#FFFFFF',
             borderRadius: 6,
             opacity: loading || results.length === 0 ? 0.5 : 1,
           }}
         >
-          <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 12 }}>Export</Text>
+          <Text style={{ color: '#2563EB', fontWeight: '700', fontSize: 12 }}>Export CSV</Text>
         </TouchableOpacity>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48, marginTop: 12 }}>
@@ -303,17 +304,41 @@ export default function ManagerSignInsPanel({ siteId, siteName = 'site', onBack,
           </View>
         )}
 
-        <TouchableOpacity
-          onPress={runSearch}
-          style={{
-            backgroundColor: '#2563EB',
-            paddingVertical: 12,
-            borderRadius: 8,
-            alignItems: 'center',
-          }}
-        >
-          <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Search</Text>
-        </TouchableOpacity>
+        <View style={{ flexDirection: 'row', gap: 10 }}>
+          <TouchableOpacity
+            onPress={runSearch}
+            style={{
+              flex: 1,
+              backgroundColor: '#2563EB',
+              paddingVertical: 12,
+              borderRadius: 8,
+              alignItems: 'center',
+            }}
+          >
+            <Text style={{ color: '#FFFFFF', fontWeight: '700' }}>Search</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            onPress={handleExport}
+            disabled={loading || results.length === 0}
+            style={{
+              flex: 1,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 2,
+              borderColor: '#2563EB',
+              paddingVertical: 12,
+              borderRadius: 8,
+              alignItems: 'center',
+              opacity: loading || results.length === 0 ? 0.5 : 1,
+            }}
+          >
+            <Text style={{ color: '#2563EB', fontWeight: '700' }}>Export CSV</Text>
+          </TouchableOpacity>
+        </View>
+        {hasSearched && results.length > 0 ? (
+          <Text style={{ color: '#374151', fontSize: 13, fontWeight: '600' }}>
+            {results.length} sign-in{results.length === 1 ? '' : 's'} in this list — use Export CSV to download
+          </Text>
+        ) : null}
       </View>
 
       {loading ? (
