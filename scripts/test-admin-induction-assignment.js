@@ -33,6 +33,7 @@ const edgeSource = fs.readFileSync(
   path.join(__dirname, '..', 'supabase', 'functions', 'contractor-data', 'index.ts'),
   'utf8'
 );
+const edgeDir = path.join(__dirname, '..', 'supabase', 'functions', 'contractor-data');
 assert.doesNotMatch(adminLibSource, /subsection_name/);
 assert.doesNotMatch(inductionsApiSource, /subsection_name/);
 assert.match(contractorDataSource, /contractorDataSetCompletedInductions/);
@@ -41,6 +42,15 @@ assert.match(inductionsApiSource, /postContractorCompletedInductionsViaEdge/);
 assert.match(inductionsApiSource, /contractorDataSetCompletedInductions/);
 assert.match(edgeSource, /action === "setCompletedInductions"/);
 assert.match(edgeSource, /getCompletedInductionsByContractorAdmin/);
+assert.doesNotMatch(
+  edgeSource,
+  /\.\.\/_shared\//,
+  'contractor-data must bundle for Dashboard deploy (no ../_shared imports)',
+);
+assert.ok(
+  fs.existsSync(path.join(edgeDir, 'contractorCompletedInductionsAdmin.ts')),
+  'contractorCompletedInductionsAdmin.ts must live beside index.ts',
+);
 
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'App.js'), 'utf8');
 assert.match(

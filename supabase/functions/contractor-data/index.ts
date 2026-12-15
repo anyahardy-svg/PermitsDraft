@@ -2,9 +2,9 @@ import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-
 import {
   getCompletedInductionsByContractorAdmin,
   setContractorCompletedInductionsAdmin,
-} from "../_shared/contractorCompletedInductionsAdmin.ts";
+} from "./contractorCompletedInductionsAdmin.ts";
 
-/** Inlined for deploy bundles that only include this function directory (no ../_shared). */
+/** NZ date helper inlined below for listExpired; induction modules use ./nzDates.ts in this folder. */
 function getNzYmd(date: Date = new Date()): string {
   return new Intl.DateTimeFormat("en-CA", {
     timeZone: "Pacific/Auckland",
@@ -14,7 +14,7 @@ function getNzYmd(date: Date = new Date()): string {
   }).format(date);
 }
 
-const VERSION = "2026-03-28-v9";
+const VERSION = "2026-03-28-v10";
 const IN_QUERY_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
 
