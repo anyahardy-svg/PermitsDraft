@@ -104,8 +104,31 @@ async function sendInductionReminderEmail({ contractor, companyName }) {
   return { ...sendResult, reminderKind: copy.kind };
 }
 
+async function sendTestInductionReminderEmail({
+  toEmail,
+  contractorName = 'Test Contractor',
+  companyName = 'Test Company Ltd',
+  reminderKind = 'incomplete',
+}) {
+  const normalizedEmail = String(toEmail || '').trim();
+  if (!normalizedEmail) {
+    throw new Error('Missing toEmail');
+  }
+
+  const inductionExpiry = reminderKind === 'renewal' ? '2027-06-15' : '2020-01-01';
+  return sendInductionReminderEmail({
+    contractor: {
+      name: String(contractorName || 'Test Contractor').trim() || 'Test Contractor',
+      email: normalizedEmail,
+      induction_expiry: inductionExpiry,
+    },
+    companyName: String(companyName || 'Test Company Ltd').trim() || 'Test Company Ltd',
+  });
+}
+
 module.exports = {
   TEMPLATE_TYPE,
   sendInductionReminderEmail,
+  sendTestInductionReminderEmail,
   buildReminderCopy,
 };
