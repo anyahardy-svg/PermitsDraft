@@ -4307,13 +4307,13 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
   const getColumnWidths = () => {
     if (isMobile) {
       // Mobile: more compact
-      return { name: 80, email: 100, phone: 80, company: 80, services: 80, completedInductions: 100, sites: 70, inductionExpiry: 90, actions: 50 };
+      return { name: 80, email: 100, phone: 80, company: 80, services: 80, completedInductions: 100, sites: 70, inductionExpiry: 90, actions: 120 };
     } else if (isTablet) {
       // Tablet: medium
-      return { name: 100, email: 130, phone: 100, company: 100, services: 120, completedInductions: 140, sites: 100, inductionExpiry: 110, actions: 70 };
+      return { name: 100, email: 130, phone: 100, company: 100, services: 120, completedInductions: 140, sites: 100, inductionExpiry: 110, actions: 150 };
     } else {
       // Desktop: full size
-      return { name: 120, email: 150, phone: 110, company: 120, services: 150, completedInductions: 180, sites: 140, inductionExpiry: 130, actions: 80 };
+      return { name: 120, email: 150, phone: 110, company: 120, services: 150, completedInductions: 180, sites: 140, inductionExpiry: 130, actions: 170 };
     }
   };
   
@@ -15533,34 +15533,12 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                             alignItems: 'center'
                           }}
                         >
-                          <View style={[{ width: columns.name, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }, styles.tableBorder]}>
-                            <View style={{ flex: 1 }}>
-                              <Text style={{ fontSize: 14, color: '#1F2937' }}>
-                                {contractor.name}
-                                {contractorReportedNoLongerEmployed(contractor) ? (
-                                  <Text style={{ color: '#B45309', fontWeight: '700' }}>{'\n'}Left (reported)</Text>
-                                ) : null}
-                              </Text>
-                            </View>
-                            {loggedInAdmin?.role === 'super_admin' && contractor.email ? (
-                              <TouchableOpacity
-                                style={{
-                                  paddingHorizontal: 6,
-                                  paddingVertical: 4,
-                                  backgroundColor: sendingInductionReminderId === contractor.id ? '#9CA3AF' : '#F59E0B',
-                                  borderRadius: 4,
-                                  minWidth: 56,
-                                  alignItems: 'center',
-                                }}
-                                disabled={sendingInductionReminderId === contractor.id}
-                                onPress={() => handleSendInductionReminder(contractor)}
-                              >
-                                <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
-                                  {sendingInductionReminderId === contractor.id ? '…' : 'Remind'}
-                                </Text>
-                              </TouchableOpacity>
+                          <Text style={[{ width: columns.name, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>
+                            {contractor.name}
+                            {contractorReportedNoLongerEmployed(contractor) ? (
+                              <Text style={{ color: '#B45309', fontWeight: '700' }}>{'\n'}Left (reported)</Text>
                             ) : null}
-                          </View>
+                          </Text>
                           <Text style={[{ width: columns.email, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.email}</Text>
                           <Text style={[{ width: columns.phone, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{formatPhoneNumber(contractor.phone) || '-'}</Text>
                           <Text style={[{ width: columns.company, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.companyName || contractor.company || '-'}</Text>
@@ -15583,7 +15561,23 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                               return expiryRaw ? formatDateNZ(expiryRaw) : '-';
                             })()}
                           </Text>
-                          <View style={{ width: columns.actions, flexDirection: 'row', justifyContent: 'center', gap: 4, padding: 12 }}>
+                          <View style={{ width: columns.actions, flexDirection: 'row', justifyContent: 'center', flexWrap: 'wrap', gap: 4, padding: 12 }}>
+                            {loggedInAdmin?.role === 'super_admin' && contractor.email ? (
+                              <TouchableOpacity
+                                style={{
+                                  paddingHorizontal: 6,
+                                  paddingVertical: 4,
+                                  backgroundColor: sendingInductionReminderId === contractor.id ? '#9CA3AF' : '#F59E0B',
+                                  borderRadius: 4,
+                                }}
+                                disabled={sendingInductionReminderId === contractor.id}
+                                onPress={() => handleSendInductionReminder(contractor)}
+                              >
+                                <Text style={{ color: 'white', fontSize: 13, fontWeight: 'bold' }}>
+                                  {sendingInductionReminderId === contractor.id ? '…' : 'Remind'}
+                                </Text>
+                              </TouchableOpacity>
+                            ) : null}
                             <TouchableOpacity 
                               style={{ paddingHorizontal: 6, paddingVertical: 4, backgroundColor: '#3B82F6', borderRadius: 4 }}
                               onPress={async () => { 
