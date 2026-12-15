@@ -33,6 +33,10 @@ assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2020-01-01
 assert.strictEqual(classifyInductionReminderKind({}), 'incomplete');
 assert.strictEqual(classifyInductionReminderKind({ _hadPriorInduction: true }), 'renewal');
 
+const expiredCopy = buildReminderCopy({ induction_expiry: '2020-01-01' });
+assert.strictEqual(expiredCopy.kind, 'renewal');
+assert.match(expiredCopy.reminderTitle, /expired/i);
+
 const nextForValid = computeNextInductionReminderAt(
   { induction_expiry: '2099-06-01' },
   new Date('2026-01-01T00:00:00.000Z'),
