@@ -4014,7 +4014,8 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
           'inductions': '/contractor-admin/inductions/',
           'training-records': '/contractor-admin/training-records/',
           'attachments': '/contractor-admin/attachments/',
-          'my-permits': '/contractor-admin/my-permits/'
+          'my-permits': '/contractor-admin/my-permits/',
+          'profile': '/contractor-admin/profile/',
         };
         newUrl = tabMap[contractorAdminTab] || '/contractor-admin/';
       }
@@ -4115,6 +4116,8 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
           'attachments': 'attachments',
           '/my-permits': 'my-permits',
           'my-permits': 'my-permits',
+          '/profile': 'profile',
+          'profile': 'profile',
           '': null,
           '/': null
         };
@@ -4170,6 +4173,8 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
             'attachments': 'attachments',
             '/my-permits': 'my-permits',
             'my-permits': 'my-permits',
+            '/profile': 'profile',
+            'profile': 'profile',
             '': null,
             '/': null
           };
@@ -27508,6 +27513,8 @@ const AppRouter = ({ initialRoute }) => {
           'attachments': 'attachments',
           '/my-permits': 'my-permits',
           'my-permits': 'my-permits',
+          '/profile': 'profile',
+          'profile': 'profile',
           '': null,
           '/': null
         };

@@ -6,8 +6,14 @@ const { classifyInductionReminderKind } = require('./inductionReminderSchedule')
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
 const SUPPORT_EMAIL = 'support@contractorhq.co.nz';
+const { issueEmploymentReportToken } = require('./contractorEmploymentReportToken');
+
 const TEMPLATE_TYPE = 'induction-reminder';
-const INDUCTION_URL = 'https://contractorhq.co.nz/inductions/';
+const ORIGIN = 'https://contractorhq.co.nz';
+const INDUCTION_URL_INCOMPLETE = `${ORIGIN}/inductions/new/`;
+const INDUCTION_URL_RETURNING = `${ORIGIN}/inductions/returning/`;
+const CONTRACTOR_PROFILE_URL = `${ORIGIN}/contractor-admin/profile/`;
+const EMPLOYMENT_REPORT_API = `${ORIGIN}/api/report-contractor-no-longer-employed`;
 
 const FALLBACK_TEMPLATE = {
   subject: 'Reminder: {{reminderTitle}}',
@@ -15,9 +21,35 @@ const FALLBACK_TEMPLATE = {
 <p>Hello {{contractorName}},</p>
 <p>{{reminderBody}}</p>
 <p><strong>Company:</strong> {{companyName}}</p>
-<p><a href="{{inductionUrl}}">Open induction</a></p>
+<p><a href="{{inductionUrl}}" style="background-color: #3B82F6; color: white; padding: 10px 20px; border-radius: 5px; text-decoration: none; display: inline-block;">Open induction</a></p>
+{{reportNoLongerEmployedBlock}}
 <p>If you have any questions, please contact us at {{supportEmail}}</p>`,
 };
+
+function getInductionUrlForKind(kind) {
+  return kind === 'renewal' ? INDUCTION_URL_RETURNING : INDUCTION_URL_INCOMPLETE;
+}
+
+function buildReportNoLongerEmployedBlock(reportUrl) {
+  const safeUrl = reportUrl || CONTRACTOR_PROFILE_URL;
+  return `<p style="margin-top: 20px; padding-top: 16px; border-top: 1px solid #e5e7eb; font-size: 14px; color: #4b5563;">
+If you no longer work for this company, please let us know:
+<a href="${safeUrl}" style="display: inline-block; margin-top: 8px; background-color: #f59e0b; color: white; padding: 8px 16px; border-radius: 6px; text-decoration: none; font-weight: 600;">I no longer work here</a>
+</p>`;
+}
+
+function buildEmploymentReportUrl(contractor, { includeSignedLink = true } = {}) {
+  if (!includeSignedLink || !contractor?.id) {
+    return CONTRACTOR_PROFILE_URL;
+  }
+  try {
+    const token = issueEmploymentReportToken(contractor.id);
+    return `${EMPLOYMENT_REPORT_API}?token=${encodeURIComponent(token)}&format=html`;
+  } catch (error) {
+    console.warn('Could not issue employment report token:', error.message);
+    return CONTRACTOR_PROFILE_URL;
+  }
+}
 
 async function getEmailTemplate(type) {
   try {
@@ -74,20 +106,32 @@ function buildReminderCopy(contractor) {
   };
 }
 
-async function sendInductionReminderEmail({ contractor, companyName }) {
+async function sendInductionReminderEmail({
+  contractor,
+  companyName,
+  includeSignedEmploymentLink = true,
+}) {
   const template = await getEmailTemplate(TEMPLATE_TYPE);
   if (!template) {
     throw new Error(`Email template not found: ${TEMPLATE_TYPE}`);
   }
 
   const copy = buildReminderCopy(contractor);
+  const inductionUrl = getInductionUrlForKind(copy.kind);
+  const reportNoLongerEmployedUrl = buildEmploymentReportUrl(contractor, {
+    includeSignedLink: includeSignedEmploymentLink,
+  });
+  const reportNoLongerEmployedBlock = buildReportNoLongerEmployedBlock(reportNoLongerEmployedUrl);
+
   const rendered = renderTemplate(template, {
     contractorName: contractor.name || 'Contractor',
     companyName: companyName || 'your company',
     reminderTitle: copy.reminderTitle,
     reminderBody: copy.reminderBody,
-    inductionUrl: INDUCTION_URL,
+    inductionUrl,
     inductionExpiry: formatExpiry(contractor.induction_expiry),
+    reportNoLongerEmployedUrl,
+    reportNoLongerEmployedBlock,
     supportEmail: SUPPORT_EMAIL,
   });
 
@@ -123,6 +167,7 @@ async function sendTestInductionReminderEmail({
       induction_expiry: inductionExpiry,
     },
     companyName: String(companyName || 'Test Company Ltd').trim() || 'Test Company Ltd',
+    includeSignedEmploymentLink: false,
   });
 }
 
@@ -131,4 +176,6 @@ module.exports = {
   sendInductionReminderEmail,
   sendTestInductionReminderEmail,
   buildReminderCopy,
+  getInductionUrlForKind,
+  buildReportNoLongerEmployedBlock,
 };

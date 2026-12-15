@@ -1,13 +1,84 @@
 const { getSupabaseAdmin } = require('./supabaseAdmin');
-const { sendContractorReportedLeftEmail } = require('./lib/contractorReportedLeftEmail');
+const {
+  reportContractorNoLongerEmployedById,
+  renderEmploymentReportHtmlPage,
+} = require('./lib/contractorEmploymentReport');
+const { verifyEmploymentReportToken } = require('./lib/contractorEmploymentReportToken');
+
+function wantsHtmlResponse(req) {
+  const accept = String(req.headers?.accept || '');
+  const format = req.query?.format;
+  return format === 'html' || accept.includes('text/html');
+}
 
 module.exports = async function handler(req, res) {
+  const admin = getSupabaseAdmin();
+  if (!admin) {
+    return res.status(500).json({ error: 'Server not configured' });
+  }
+
+  if (req.method === 'GET') {
+    const token = req.query?.token;
+    const tokenResult = verifyEmploymentReportToken(token);
+    if (tokenResult.error) {
+      if (wantsHtmlResponse(req)) {
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        return res.status(400).send(renderEmploymentReportHtmlPage({
+          success: false,
+          title: 'Unable to confirm',
+          message: tokenResult.error,
+        }));
+      }
+      return res.status(400).json({ error: tokenResult.error });
+    }
+
+    const result = await reportContractorNoLongerEmployedById(admin, tokenResult.contractorId);
+    if (wantsHtmlResponse(req)) {
+      res.setHeader('Content-Type', 'text/html; charset=utf-8');
+      if (!result.success) {
+        return res.status(result.status || 500).send(renderEmploymentReportHtmlPage({
+          success: false,
+          title: 'Something went wrong',
+          message: result.error || 'Please try again or sign in to Contractor Hub.',
+        }));
+      }
+
+      const message = result.alreadyReported
+        ? `We already have your report on file (${result.contractorName || 'your profile'}). Your company has been notified previously.`
+        : `Thank you${result.contractorName ? `, ${result.contractorName}` : ''}. We have recorded that you no longer work${result.companyName ? ` for ${result.companyName}` : ''}${result.notifiedCompanyContact ? ', and your company contact has been emailed.' : '.'} You should not receive further induction reminders for this profile.`;
+
+      return res.status(200).send(renderEmploymentReportHtmlPage({
+        success: true,
+        title: result.alreadyReported ? 'Already recorded' : 'Thank you',
+        message,
+      }));
+    }
+
+    if (!result.success) {
+      return res.status(result.status || 500).json({ error: result.error });
+    }
+    return res.status(200).json(result);
+  }
+
   if (req.method !== 'POST') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
   try {
-    const { contractorId, email } = req.body || {};
+    const { contractorId, email, token } = req.body || {};
+
+    if (token) {
+      const tokenResult = verifyEmploymentReportToken(token);
+      if (tokenResult.error) {
+        return res.status(400).json({ error: tokenResult.error });
+      }
+      const result = await reportContractorNoLongerEmployedById(admin, tokenResult.contractorId);
+      if (!result.success) {
+        return res.status(result.status || 500).json({ error: result.error });
+      }
+      return res.status(200).json(result);
+    }
+
     const normalizedEmail = String(email || '').trim().toLowerCase();
     const id = String(contractorId || '').trim();
 
@@ -15,14 +86,9 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Missing contractorId or email' });
     }
 
-    const admin = getSupabaseAdmin();
-    if (!admin) {
-      return res.status(500).json({ error: 'Server not configured' });
-    }
-
     const { data: contractor, error: contractorError } = await admin
       .from('contractors')
-      .select('id, name, email, company_id, reported_no_longer_employed_at')
+      .select('id, email')
       .eq('id', id)
       .maybeSingle();
 
@@ -37,56 +103,11 @@ module.exports = async function handler(req, res) {
       return res.status(403).json({ error: 'Email does not match this contractor profile' });
     }
 
-    if (contractor.reported_no_longer_employed_at) {
-      return res.status(200).json({
-        success: true,
-        alreadyReported: true,
-        reportedAt: contractor.reported_no_longer_employed_at,
-      });
+    const result = await reportContractorNoLongerEmployedById(admin, id);
+    if (!result.success) {
+      return res.status(result.status || 500).json({ error: result.error });
     }
-
-    const reportedAt = new Date().toISOString();
-    const { error: updateError } = await admin
-      .from('contractors')
-      .update({
-        reported_no_longer_employed_at: reportedAt,
-        induction_next_reminder_at: null,
-      })
-      .eq('id', id);
-
-    if (updateError) {
-      return res.status(500).json({ error: updateError.message });
-    }
-
-    let company = null;
-    if (contractor.company_id) {
-      const { data } = await admin
-        .from('companies')
-        .select('name, contact_name, contact_email')
-        .eq('id', contractor.company_id)
-        .maybeSingle();
-      company = data;
-    }
-
-    if (company?.contact_email) {
-      try {
-        await sendContractorReportedLeftEmail({
-          toEmail: company.contact_email.trim(),
-          contactName: company.contact_name || company.name,
-          contractorName: contractor.name,
-          contractorEmail: contractor.email,
-          companyName: company.name,
-        });
-      } catch (emailError) {
-        console.warn('report-contractor-no-longer-employed: notification email failed', emailError.message);
-      }
-    }
-
-    return res.status(200).json({
-      success: true,
-      reportedAt,
-      notifiedCompanyContact: Boolean(company?.contact_email),
-    });
+    return res.status(200).json(result);
   } catch (error) {
     console.error('report-contractor-no-longer-employed error:', error);
     return res.status(500).json({ error: error.message || 'Server error' });
