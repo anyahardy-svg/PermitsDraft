@@ -8,6 +8,7 @@ import {
   ActivityIndicator,
 } from 'react-native';
 import { searchSignInHistory } from '../../api/signIns';
+import { exportSignInsCsv } from '../../utils/managerHubExport';
 import {
   addDaysToYmd,
   displayToYmd,
@@ -60,7 +61,7 @@ function toInputDate(ymd) {
   return ymdToDisplay(ymd);
 }
 
-export default function ManagerSignInsPanel({ siteId, onBack, styles }) {
+export default function ManagerSignInsPanel({ siteId, siteName = 'site', onBack, styles }) {
   const [mode, setMode] = useState('week');
   const [weekStartInput, setWeekStartInput] = useState(toInputDate(getDefaultWeekStartYmd()));
   const [singleDateInput, setSingleDateInput] = useState(toInputDate(getNzYmd()));
@@ -145,6 +146,10 @@ export default function ManagerSignInsPanel({ siteId, onBack, styles }) {
     optionalEndInput,
   ]);
 
+  const handleExport = () => {
+    exportSignInsCsv({ signIns: results, siteName });
+  };
+
   const runSearch = useCallback(async () => {
     if (!siteId) {
       return;
@@ -200,7 +205,7 @@ export default function ManagerSignInsPanel({ siteId, onBack, styles }) {
             <Text style={styles.backButton}>←</Text>
           </TouchableOpacity>
           <Text style={styles.title}>Sign-in History</Text>
-          <View style={{ width: 40 }} />
+          <View style={{ width: 52 }} />
         </View>
         <View style={{ padding: 24 }}>
           <Text style={{ color: '#6B7280' }}>Select a site to search sign-in history.</Text>
@@ -216,7 +221,19 @@ export default function ManagerSignInsPanel({ siteId, onBack, styles }) {
           <Text style={styles.backButton}>←</Text>
         </TouchableOpacity>
         <Text style={styles.title}>Sign-in History</Text>
-        <View style={{ width: 40 }} />
+        <TouchableOpacity
+          onPress={handleExport}
+          disabled={loading || results.length === 0}
+          style={{
+            paddingHorizontal: 10,
+            paddingVertical: 6,
+            backgroundColor: 'rgba(255,255,255,0.2)',
+            borderRadius: 6,
+            opacity: loading || results.length === 0 ? 0.5 : 1,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '600', fontSize: 12 }}>Export</Text>
+        </TouchableOpacity>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} style={{ maxHeight: 48, marginTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 8, paddingHorizontal: 16 }}>
