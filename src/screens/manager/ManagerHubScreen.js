@@ -178,6 +178,7 @@ export default function ManagerHubScreen({
     return (
       <ManagerSignInsPanel
         siteId={selectedSiteId}
+        siteName={selectedSiteName}
         onBack={goToDashboard}
         styles={styles}
       />

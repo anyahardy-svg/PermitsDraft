@@ -179,3 +179,63 @@ export function exportCompaniesCsv({ companies, siteName = 'site' }) {
 
   return downloadCsv(filename, headers, dataRows);
 }
+
+export const SIGN_IN_CSV_HEADERS = [
+  'name',
+  'person_type',
+  'company',
+  'check_in',
+  'check_out',
+  'duration',
+  'visiting_person',
+];
+
+function formatDateTimeForCsv(value) {
+  if (!value) {
+    return '';
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return String(value);
+  }
+  return date.toLocaleString('en-NZ', { timeZone: 'Pacific/Auckland' });
+}
+
+function formatDurationForCsv(minutes) {
+  if (minutes == null || Number.isNaN(minutes)) {
+    return '';
+  }
+  if (minutes < 60) {
+    return `${minutes} min`;
+  }
+  const hours = Math.floor(minutes / 60);
+  const mins = minutes % 60;
+  return mins ? `${hours}h ${mins}m` : `${hours}h`;
+}
+
+export function buildSignInExportRows(signIns = []) {
+  return signIns.map((row) => [
+    row.displayName || '',
+    row.personType || '',
+    row.displayCompany || '',
+    formatDateTimeForCsv(row.check_in_time),
+    row.check_out_time ? formatDateTimeForCsv(row.check_out_time) : 'Still on site',
+    formatDurationForCsv(row.duration_minutes),
+    row.visiting_person_name || '',
+  ]);
+}
+
+export function exportSignInsCsv({ signIns, siteName = 'site' }) {
+  if (!signIns?.length) {
+    if (typeof window !== 'undefined' && window.alert) {
+      window.alert('No sign-ins to export. Run a search first.');
+    }
+    return false;
+  }
+
+  const safeSiteName = String(siteName).replace(/[^a-z0-9-_]+/gi, '-').replace(/^-+|-+$/g, '') || 'site';
+  const dateStamp = new Date().toISOString().slice(0, 10);
+  const filename = `${safeSiteName}-sign-in-history-${dateStamp}.csv`;
+
+  return downloadCsv(filename, SIGN_IN_CSV_HEADERS, buildSignInExportRows(signIns));
+}
