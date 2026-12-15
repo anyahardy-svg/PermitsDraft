@@ -14,7 +14,12 @@ assert.match(
 assert.match(appSource, /setRequestingAdminIdOverride\(adminData\?\.id \|\| null\)/);
 assert.match(appSource, /setRequestingAdminIdOverride\(null\)/);
 assert.match(appSource, /listCompanies\(loggedInAdmin\.id\)/);
-assert.match(appSource, /listContractors\(loggedInAdmin\.id\)/);
+assert.match(appSource, /listContractors\(loggedInAdmin/);
+assert.doesNotMatch(
+  appSource,
+  /await listContractors\(\)/,
+  'admin flows should pass loggedInAdmin id into listContractors',
+);
 assert.match(appSource, /deleteCompany\(id, .*loggedInAdmin\?\.id\)/);
 assert.match(appSource, /deleteContractor\(id, loggedInAdmin\?\.id\)/);
 assert.match(

@@ -4395,7 +4395,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
       let contractorsToUse = contractors;
       if (!contractors || contractors.length === 0) {
         console.log('   ⚠️ Contractors state is empty, fetching fresh data...');
-        contractorsToUse = await listContractors();
+        contractorsToUse = await listContractors(loggedInAdmin?.id);
         console.log('   ✅ Fetched fresh contractors:', contractorsToUse?.length || 0);
       }
       
@@ -9834,7 +9834,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
           const processedRowKeys = new Set();
           setImportMessage('Loading current contractors…');
           showFullScreenProgress('Loading current contractors…');
-          const importContractorsCache = await listContractors();
+          const importContractorsCache = await listContractors(loggedInAdmin?.id);
           const totalDataRows = lines.length - 1;
 
           for (let i = 1; i < lines.length; i++) {
@@ -9969,7 +9969,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
           showFullScreenProgress('Saving imported contractors…');
 
           // Reload contractors from database
-          const freshContractors = await listContractors();
+          const freshContractors = await listContractors(loggedInAdmin?.id);
           setContractors(freshContractors);
           
           let message = '';
@@ -14024,7 +14024,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
         }
 
         showFullScreenProgress('Refreshing contractor list…');
-        const freshContractors = await listContractors();
+        const freshContractors = await listContractors(loggedInAdmin?.id);
         setContractors(freshContractors);
         const completedMap = await getCompletedInductionsByContractor();
         setContractorCompletedInductions(completedMap || {});
@@ -14108,7 +14108,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
             console.log('🗑️ Deleting contractor:', id);
             await deleteContractor(id, loggedInAdmin?.id);
             console.log('✅ Contractor deleted successfully');
-            const freshContractors = await listContractors();
+            const freshContractors = await listContractors(loggedInAdmin?.id);
             setContractors(freshContractors);
             setEditingContractor(false);
             setSelectedContractor(null);
@@ -14285,7 +14285,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
 
             setImportMessage('Loading current contractors…');
             showFullScreenProgress('Loading current contractors…');
-            const importContractorsCache = await listContractors();
+            const importContractorsCache = await listContractors(loggedInAdmin?.id);
             const sitesForImport = sites.length > 0 ? sites : await listSites();
             const businessUnitsForImport = businessUnits.length > 0 ? businessUnits : await listBusinessUnits();
             const siteNameLookup = {};
@@ -14602,7 +14602,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
 
             // Reload contractors from database
             setImportMessage('Refreshing data...');
-            const freshContractors = await listContractors();
+            const freshContractors = await listContractors(loggedInAdmin?.id);
             setContractors(freshContractors);
             const completedMap = await getCompletedInductionsByContractor();
             setContractorCompletedInductions(completedMap || {});
@@ -14838,7 +14838,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                           reported_no_longer_employed_at: null,
                           ...(expiryForSchedule ? { induction_expiry: expiryForSchedule } : {}),
                         });
-                        const freshContractors = await listContractors();
+                        const freshContractors = await listContractors(loggedInAdmin?.id);
                         setContractors(freshContractors);
                         setSelectedContractor((prev) => prev ? { ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null } : prev);
                         setCurrentContractor((prev) => ({ ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null }));
@@ -22855,7 +22855,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
         setPermitIssuersForSite(siteIssuers);
         
         // Get contractors
-        const allContractors = await listContractors();
+        const allContractors = await listContractors(loggedInAdmin?.id);
         setContractorsForSite(allContractors);
       } catch (error) {
         console.error('Error loading sign-off data:', error);

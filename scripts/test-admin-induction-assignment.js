@@ -25,8 +25,22 @@ const inductionsApiSource = fs.readFileSync(
   path.join(__dirname, '..', 'src', 'api', 'inductions.js'),
   'utf8'
 );
+const contractorDataSource = fs.readFileSync(
+  path.join(__dirname, '..', 'src', 'api', 'contractorData.js'),
+  'utf8'
+);
+const edgeSource = fs.readFileSync(
+  path.join(__dirname, '..', 'supabase', 'functions', 'contractor-data', 'index.ts'),
+  'utf8'
+);
 assert.doesNotMatch(adminLibSource, /subsection_name/);
 assert.doesNotMatch(inductionsApiSource, /subsection_name/);
+assert.match(contractorDataSource, /contractorDataSetCompletedInductions/);
+assert.match(contractorDataSource, /action: 'setCompletedInductions'/);
+assert.match(inductionsApiSource, /postContractorCompletedInductionsViaEdge/);
+assert.match(inductionsApiSource, /contractorDataSetCompletedInductions/);
+assert.match(edgeSource, /action === "setCompletedInductions"/);
+assert.match(edgeSource, /getCompletedInductionsByContractorAdmin/);
 
 const appSource = fs.readFileSync(path.join(__dirname, '..', 'App.js'), 'utf8');
 assert.match(

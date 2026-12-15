@@ -310,3 +310,43 @@ export async function contractorDataListExpiredInductions(requestingAdminId) {
   }
   return result.data || [];
 }
+
+export async function contractorDataGetCompletedInductionsByContractor(requestingAdminId) {
+  const adminId = requestingAdminId || getRequestingAdminId();
+  const { data: result, error: invokeError } = await invokeContractorData({
+    action: 'getCompletedInductionsByContractor',
+    requestingAdminId: adminId,
+  });
+
+  if (invokeError) {
+    throw new Error(invokeError.message || 'Failed to load contractor induction completions');
+  }
+  if (!result?.success) {
+    throw new Error(result?.error || 'Failed to load contractor induction completions');
+  }
+  return result.data?.completedByContractor || {};
+}
+
+export async function contractorDataSetCompletedInductions(
+  contractorId,
+  inductionIds = [],
+  { mode = 'replace', includeCompletedMap = false, requestingAdminId } = {},
+) {
+  const adminId = requestingAdminId || getRequestingAdminId();
+  const { data: result, error: invokeError } = await invokeContractorData({
+    action: 'setCompletedInductions',
+    contractorId,
+    inductionIds,
+    mode,
+    includeCompletedMap,
+    requestingAdminId: adminId,
+  });
+
+  if (invokeError) {
+    throw new Error(invokeError.message || 'Failed to save contractor induction completions');
+  }
+  if (!result?.success) {
+    throw new Error(result?.error || 'Failed to save contractor induction completions');
+  }
+  return result.data?.inductionIds || [...new Set((inductionIds || []).filter(Boolean))];
+}

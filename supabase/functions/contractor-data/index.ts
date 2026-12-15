@@ -1,4 +1,8 @@
 import { createClient, SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
+import {
+  getCompletedInductionsByContractorAdmin,
+  setContractorCompletedInductionsAdmin,
+} from "../_shared/contractorCompletedInductionsAdmin.ts";
 
 /** Inlined for deploy bundles that only include this function directory (no ../_shared). */
 function getNzYmd(date: Date = new Date()): string {
@@ -10,7 +14,7 @@ function getNzYmd(date: Date = new Date()): string {
   }).format(date);
 }
 
-const VERSION = "2026-03-28-v8";
+const VERSION = "2026-03-28-v9";
 const IN_QUERY_BATCH_SIZE = 200;
 const PAGE_SIZE = 1000;
 
@@ -903,6 +907,64 @@ Deno.serve(async (req) => {
         return jsonResponse({ success: false, error: error.message }, 400);
       }
       return jsonResponse({ success: true, version: VERSION });
+    }
+
+    if (action === "getCompletedInductionsByContractor") {
+      const requester = await getRequestingAdmin(
+        supabase,
+        String(body.requestingAdminId ?? ""),
+      );
+      if (!requester) {
+        return jsonResponse({ success: false, error: "Not signed in or session expired" });
+      }
+      const completedByContractor = await getCompletedInductionsByContractorAdmin(supabase);
+      return jsonResponse({ success: true, data: { completedByContractor }, version: VERSION });
+    }
+
+    if (action === "setCompletedInductions") {
+      const requester = await getRequestingAdmin(
+        supabase,
+        String(body.requestingAdminId ?? ""),
+      );
+      if (!requester) {
+        return jsonResponse({ success: false, error: "Not signed in or session expired" });
+      }
+      const contractorId = String(body.contractorId ?? "");
+      const inductionIds = Array.isArray(body.inductionIds)
+        ? (body.inductionIds as string[]).filter(Boolean)
+        : [];
+      const mode = body.mode === "add" ? "add" : "replace";
+      if (!contractorId) {
+        return jsonResponse({ success: false, error: "Missing contractor id" }, 400);
+      }
+      const includeCompletedMap = body.includeCompletedMap === true;
+      const savedIds = await setContractorCompletedInductionsAdmin(
+        supabase,
+        contractorId,
+        inductionIds,
+        { mode },
+      );
+      if (!includeCompletedMap) {
+        return jsonResponse({
+          success: true,
+          data: {
+            contractorId,
+            inductionIds: savedIds,
+          },
+          version: VERSION,
+        });
+      }
+      const completedByContractor = await getCompletedInductionsByContractorAdmin(supabase);
+      return jsonResponse({
+        success: true,
+        data: {
+          contractorId,
+          inductionIds: savedIds,
+          inductionNames: completedByContractor[contractorId] || [],
+          completedByContractor,
+        },
+        version: VERSION,
+      });
     }
 
     return jsonResponse({ success: false, error: "Unknown action", version: VERSION }, 400);

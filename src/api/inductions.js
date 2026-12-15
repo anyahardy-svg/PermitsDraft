@@ -11,8 +11,10 @@ import {
   upsertContractorSiteInduction,
 } from './contractorInductions';
 import {
+  contractorDataGetCompletedInductionsByContractor,
   contractorDataListByCompany,
   contractorDataListIncompleteInductions,
+  contractorDataSetCompletedInductions,
   getRequestingAdminId,
   isAdminSessionActive,
 } from './contractorData';
@@ -872,6 +874,19 @@ async function markInductionCompletedForAdmin(contractorId, inductionId) {
   await upsertCompletedInductionProgress(contractorId, inductionId, 'Admin assigned');
 }
 
+async function postContractorCompletedInductionsViaEdge(
+  contractorId,
+  inductionIds,
+  mode = 'replace',
+  { includeCompletedMap = false } = {},
+) {
+  const savedIds = await contractorDataSetCompletedInductions(contractorId, inductionIds, {
+    mode,
+    includeCompletedMap,
+  });
+  return { contractorId, inductionIds: savedIds };
+}
+
 async function postContractorCompletedInductionsApi(
   contractorId,
   inductionIds,
@@ -890,6 +905,10 @@ async function postContractorCompletedInductionsApi(
   }
 
   return response.json();
+}
+
+async function fetchCompletedInductionsByContractorViaEdge() {
+  return contractorDataGetCompletedInductionsByContractor();
 }
 
 async function fetchCompletedInductionsByContractorApi() {
@@ -961,13 +980,25 @@ export async function setContractorCompletedInductions(
     throw new Error('Contractor ID is required');
   }
 
+  if (isAdminSessionActive() || getRequestingAdminId()) {
+    try {
+      const edgeResult = await postContractorCompletedInductionsViaEdge(contractorId, inductionIds, mode, {
+        includeCompletedMap,
+      });
+      return [...new Set((edgeResult.inductionIds || inductionIds || []).filter(Boolean))];
+    } catch (edgeError) {
+      console.warn('Admin induction edge save failed, trying serverless API:', edgeError.message);
+    }
+  }
+
   try {
     await postContractorCompletedInductionsApi(contractorId, inductionIds, mode, { includeCompletedMap });
     return [...new Set((inductionIds || []).filter(Boolean))];
   } catch (apiError) {
     if (isAdminSessionActive() || getRequestingAdminId()) {
+      const detail = apiError.message || 'Failed to save contractor induction completions via admin API';
       throw new Error(
-        apiError.message || 'Failed to save contractor induction completions via admin API',
+        `${detail}. Deploy contractor-data v9+ (setCompletedInductions) or configure SUPABASE_SERVICE_ROLE_KEY on the server.`,
       );
     }
     console.warn('Admin induction API unavailable, falling back to client save:', apiError.message);
@@ -1068,6 +1099,14 @@ export async function setContractorCompletedInductions(
  */
 export async function getCompletedInductionsByContractor() {
   try {
+    if (isAdminSessionActive() || getRequestingAdminId()) {
+      try {
+        return await fetchCompletedInductionsByContractorViaEdge();
+      } catch (edgeError) {
+        console.warn('Admin induction edge load failed, trying serverless API:', edgeError.message);
+      }
+    }
+
     try {
       return await fetchCompletedInductionsByContractorApi();
     } catch (apiError) {
