@@ -374,7 +374,7 @@ const EmailTemplatesScreen = () => {
                   <View style={styles.testEmailBox}>
                     <Text style={styles.testEmailTitle}>Send test induction reminder</Text>
                     <Text style={styles.testEmailHelp}>
-                      Sends one induction reminder to your inbox using the saved template plus the automatic logos and Contact Us footer. Choose incomplete vs renewal to preview the two message variants. This does not update contractor records or reminder schedules.
+                      Sends a sample induction reminder to your inbox (no contractor id, so the “I no longer work here” link falls back to Contractor Hub sign-in). For a real email with a signed one-click link, use Admin → Manage Contractors → Remind on a contractor row.
                     </Text>
                     <View style={styles.formGroup}>
                       <Text style={styles.label}>Your email address</Text>

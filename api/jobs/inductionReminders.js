@@ -217,8 +217,68 @@ async function runInductionReminders({ dryRun = false, remainingQuota = 0 } = {}
   return summary;
 }
 
+async function sendContractorInductionReminderById(adminClient, contractorId, { updateReminderSchedule = false } = {}) {
+  const id = String(contractorId || '').trim();
+  if (!id) {
+    throw new Error('Missing contractorId');
+  }
+
+  const { data: contractor, error: contractorError } = await adminClient
+    .from('contractors')
+    .select(CONTRACTOR_SELECT)
+    .eq('id', id)
+    .maybeSingle();
+
+  if (contractorError) {
+    throw new Error(contractorError.message);
+  }
+  if (!contractor) {
+    throw new Error('Contractor not found');
+  }
+
+  const email = String(contractor.email || '').trim();
+  if (!email) {
+    throw new Error('Contractor has no email address');
+  }
+
+  const companyName = await fetchCompanyName(adminClient, contractor.company_id);
+  const sendResult = await sendInductionReminderEmail({
+    contractor,
+    companyName,
+    includeSignedEmploymentLink: true,
+  });
+
+  if (updateReminderSchedule) {
+    await markReminderSent(adminClient, contractor);
+  }
+
+  await logEmailSend(adminClient, {
+    email_type: TEMPLATE_TYPE,
+    contractor_id: contractor.id,
+    company_id: contractor.company_id || null,
+    recipient_email: email,
+    status: 'sent',
+    metadata: {
+      manual: true,
+      updateReminderSchedule,
+      reminderKind: sendResult.reminderKind,
+      messageId: sendResult.messageId || null,
+    },
+  });
+
+  return {
+    contractorId: contractor.id,
+    contractorName: contractor.name,
+    recipientEmail: email,
+    reminderKind: sendResult.reminderKind,
+    messageId: sendResult.messageId || null,
+    updateReminderSchedule,
+  };
+}
+
 module.exports = {
   INDUCTION_TEMPLATE_TYPE: TEMPLATE_TYPE,
   runInductionReminders,
   computeNextInductionReminderAt,
+  sendContractorInductionReminderById,
 };

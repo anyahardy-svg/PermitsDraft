@@ -36,7 +36,7 @@ import {
 import { sendAccreditationInvitation } from './src/api/sendgrid';
 import { sendAdminSetupEmail, sendAdminPasswordResetEmail } from './src/api/sendgrid';
 import { createPermitIssuer, listPermitIssuers, updatePermitIssuer, deletePermitIssuer } from './src/api/permit_issuers';
-import { createContractor, listContractors, updateContractor, deleteContractor, findContractorForCsvImport } from './src/api/contractors';
+import { createContractor, listContractors, updateContractor, deleteContractor, findContractorForCsvImport, sendContractorInductionReminder } from './src/api/contractors';
 import { isAdminSessionActive, setRequestingAdminIdOverride } from './src/api/contractorData';
 import { listSites, getSiteByName, getSitesByBusinessUnits, createSite, updateSite, deleteSite } from './src/api/sites';
 import { listServicesForBusinessUnits, listAllServices, createService, updateService, deleteService, filterServicesForBusinessUnits } from './src/api/services';
@@ -3096,6 +3096,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
   const [sitesForBusinessUnits, setSitesForBusinessUnits] = useState([]);
   const [selectedContractor, setSelectedContractor] = useState(null);
   const [editingContractor, setEditingContractor] = useState(false);
+  const [sendingInductionReminderId, setSendingInductionReminderId] = useState(null);
   const [contractorFormExpanded, setContractorFormExpanded] = useState(false);
   const [currentContractor, setCurrentContractor] = useState({ id: '', name: '', email: '', phone: '', businessUnitIds: [], services: [], siteIds: [], completedInductionIds: [], company: '', company_id: '', inductionExpiry: '', companyManuallyEntered: false });
   const establishContractorAppSession = useCallback((contractorInfo) => {
@@ -14054,6 +14055,51 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
       }
     };
 
+    const handleSendInductionReminder = async (contractor) => {
+      if (!contractor?.id || !contractor?.email) {
+        window.alert('This contractor has no email address on file.');
+        return;
+      }
+      if (loggedInAdmin?.role !== 'super_admin') {
+        window.alert('Only super admins can send induction reminders from here.');
+        return;
+      }
+      if (!window.confirm(
+        `Send a live induction reminder to ${contractor.email}?\n\n`
+          + 'This is the same email the cron sends, including the signed “I no longer work here” link for this contractor.',
+      )) {
+        return;
+      }
+
+      const updateReminderSchedule = window.confirm(
+        'Advance this contractor\'s next reminder date as well (same as the daily cron after a send)?\n\n'
+          + 'OK = update schedule\nCancel = send only (good for testing)',
+      );
+
+      setSendingInductionReminderId(contractor.id);
+      try {
+        const result = await sendContractorInductionReminder(
+          contractor.id,
+          loggedInAdmin?.id,
+          { updateReminderSchedule },
+        );
+        if (!result.success) {
+          window.alert(result.error || 'Failed to send reminder');
+          return;
+        }
+        const scheduleNote = updateReminderSchedule
+          ? 'Reminder schedule was updated.'
+          : 'Monthly reminder schedule was not changed.';
+        window.alert(`${result.message}\n\nVariant: ${result.reminderKind || 'unknown'}. ${scheduleNote}`);
+        if (updateReminderSchedule) {
+          const freshContractors = await listContractors(loggedInAdmin?.id);
+          setContractors(freshContractors);
+        }
+      } finally {
+        setSendingInductionReminderId(null);
+      }
+    };
+
     const handleDeleteContractor = (id) => {
       console.log('🔴 [HANDLER] Delete button pressed for:', id);
       if (window.confirm('Delete Contractor?\n\nAre you sure? This action cannot be undone.')) {
@@ -14735,6 +14781,31 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
               
               <Text style={styles.label}>Email Address *</Text>
               <TextInput style={styles.input} value={currentContractor.email} onChangeText={text => setCurrentContractor(prev => ({ ...prev, email: text }))} placeholder="email@contractor.com" keyboardType="email-address" />
+
+              {editingContractor && loggedInAdmin?.role === 'super_admin' && currentContractor.email ? (
+                <TouchableOpacity
+                  style={{
+                    alignSelf: 'flex-start',
+                    marginBottom: 12,
+                    paddingVertical: 10,
+                    paddingHorizontal: 14,
+                    backgroundColor: sendingInductionReminderId === currentContractor.id ? '#9CA3AF' : '#F59E0B',
+                    borderRadius: 6,
+                  }}
+                  disabled={sendingInductionReminderId === currentContractor.id}
+                  onPress={() => handleSendInductionReminder({
+                    id: currentContractor.id,
+                    email: currentContractor.email,
+                    name: currentContractor.name,
+                  })}
+                >
+                  <Text style={{ color: 'white', fontWeight: '600', fontSize: 13 }}>
+                    {sendingInductionReminderId === currentContractor.id
+                      ? 'Sending induction reminder…'
+                      : 'Send live induction reminder email'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
               
               <Text style={styles.label}>Phone Number (Optional)</Text>
               <TextInput style={styles.input} value={currentContractor.phone} onChangeText={text => setCurrentContractor(prev => ({ ...prev, phone: text }))} placeholder="027 123 4567" keyboardType="phone-pad" />
@@ -15457,12 +15528,34 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                             alignItems: 'center'
                           }}
                         >
-                          <Text style={[{ width: columns.name, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>
-                            {contractor.name}
-                            {contractorReportedNoLongerEmployed(contractor) ? (
-                              <Text style={{ color: '#B45309', fontWeight: '700' }}>{'\n'}Left (reported)</Text>
+                          <View style={[{ width: columns.name, padding: 12, flexDirection: 'row', alignItems: 'flex-start', gap: 6 }, styles.tableBorder]}>
+                            <View style={{ flex: 1 }}>
+                              <Text style={{ fontSize: 14, color: '#1F2937' }}>
+                                {contractor.name}
+                                {contractorReportedNoLongerEmployed(contractor) ? (
+                                  <Text style={{ color: '#B45309', fontWeight: '700' }}>{'\n'}Left (reported)</Text>
+                                ) : null}
+                              </Text>
+                            </View>
+                            {loggedInAdmin?.role === 'super_admin' && contractor.email ? (
+                              <TouchableOpacity
+                                style={{
+                                  paddingHorizontal: 6,
+                                  paddingVertical: 4,
+                                  backgroundColor: sendingInductionReminderId === contractor.id ? '#9CA3AF' : '#F59E0B',
+                                  borderRadius: 4,
+                                  minWidth: 56,
+                                  alignItems: 'center',
+                                }}
+                                disabled={sendingInductionReminderId === contractor.id}
+                                onPress={() => handleSendInductionReminder(contractor)}
+                              >
+                                <Text style={{ color: 'white', fontSize: 11, fontWeight: '700' }}>
+                                  {sendingInductionReminderId === contractor.id ? '…' : 'Remind'}
+                                </Text>
+                              </TouchableOpacity>
                             ) : null}
-                          </Text>
+                          </View>
                           <Text style={[{ width: columns.email, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.email}</Text>
                           <Text style={[{ width: columns.phone, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{formatPhoneNumber(contractor.phone) || '-'}</Text>
                           <Text style={[{ width: columns.company, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.companyName || contractor.company || '-'}</Text>

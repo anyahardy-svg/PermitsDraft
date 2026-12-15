@@ -437,6 +437,48 @@ export const updateContractor = async (contractorId, updates) => {
 };
 
 // Delete a contractor (admin / manager hub — uses contractor-data Edge; direct PostgREST delete is blocked by RLS).
+/**
+ * Send a real induction reminder to the contractor on file (signed “no longer work here” link).
+ * Does not advance the monthly reminder schedule unless updateReminderSchedule is true.
+ */
+export const sendContractorInductionReminder = async (
+  contractorId,
+  requestingAdminId,
+  { updateReminderSchedule = false } = {},
+) => {
+  const adminId = requestingAdminId || getRequestingAdminId();
+  if (!adminId) {
+    return { success: false, error: 'Admin session is required' };
+  }
+  if (!contractorId) {
+    return { success: false, error: 'Missing contractorId' };
+  }
+
+  try {
+    const response = await fetch('/api/send-contractor-induction-reminder', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        contractorId,
+        requestingAdminId: adminId,
+        updateReminderSchedule,
+      }),
+    });
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to send induction reminder' };
+    }
+    return {
+      success: true,
+      message: data.message,
+      reminderKind: data.reminderKind,
+      recipientEmail: data.recipientEmail,
+    };
+  } catch (error) {
+    return { success: false, error: error.message || 'Failed to send induction reminder' };
+  }
+};
+
 export const deleteContractor = async (contractorId, requestingAdminId) => {
   try {
     const adminId = requestingAdminId || getRequestingAdminId();
