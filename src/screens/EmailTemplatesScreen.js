@@ -374,7 +374,7 @@ const EmailTemplatesScreen = () => {
                   <View style={styles.testEmailBox}>
                     <Text style={styles.testEmailTitle}>Send test induction reminder</Text>
                     <Text style={styles.testEmailHelp}>
-                      Sends a sample induction reminder to your inbox (no contractor id, so the “I no longer work here” link falls back to Contractor Hub sign-in). For a real email with a signed one-click link, use Admin → Manage Contractors → Remind on a contractor row.
+                      Sends a sample induction reminder to your inbox (no contractor id, so the “I no longer work here” link falls back to Contractor Hub sign-in). For a real email with a signed one-click link, sign in as super admin on a site kiosk (Admin button → /admin/), open Manage Contractors, and use Remind on a contractor row—stay on the kiosk host (e.g. your-site-kiosk.contractorhq.co.nz), not contractorhq.co.nz.
                     </Text>
                     <View style={styles.formGroup}>
                       <Text style={styles.label}>Your email address</Text>
