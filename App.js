@@ -15224,6 +15224,11 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text style={[styles.label, { marginLeft: 0, fontSize: 16, fontWeight: 'bold' }]}>Contractors Database</Text>
+                {loggedInAdmin?.role === 'super_admin' ? (
+                  <Text style={{ fontSize: 12, color: '#6B7280', marginTop: 4, lineHeight: 18 }}>
+                    Super admin: orange Remind sends the live induction email (signed “I no longer work here” link) to that contractor’s email. Use from your site kiosk after Admin sign-in.
+                  </Text>
+                ) : null}
               </View>
               <View style={{ flexDirection: 'row', gap: 8 }}>
                 <TouchableOpacity style={{ backgroundColor: '#3B82F6', paddingHorizontal: 12, paddingVertical: 8, borderRadius: 6 }} onPress={handleExportCSV}>
