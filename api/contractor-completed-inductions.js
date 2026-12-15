@@ -29,12 +29,21 @@ export default async function handler(req, res) {
       const contractorId = req.body?.contractorId;
       const inductionIds = req.body?.inductionIds || [];
       const mode = req.body?.mode === 'add' ? 'add' : 'replace';
+      const includeCompletedMap = req.body?.includeCompletedMap === true;
 
       if (!contractorId) {
         return res.status(400).json({ error: 'contractorId is required' });
       }
 
       const savedIds = await setContractorCompletedInductionsAdmin(contractorId, inductionIds, { mode });
+
+      if (!includeCompletedMap) {
+        return res.status(200).json({
+          contractorId,
+          inductionIds: savedIds,
+        });
+      }
+
       const completedByContractor = await getCompletedInductionsByContractorAdmin();
       const savedNames = completedByContractor[contractorId] || [];
 
@@ -42,6 +51,7 @@ export default async function handler(req, res) {
         contractorId,
         inductionIds: savedIds,
         inductionNames: savedNames,
+        completedByContractor,
       });
     }
 

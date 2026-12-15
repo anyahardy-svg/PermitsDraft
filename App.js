@@ -14579,6 +14579,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                   try {
                     await saveContractorCompletedInductions(savedContractorId, completedInductionIds, {
                       mode: inductionMode,
+                      includeCompletedMap: false,
                     });
                     inductionAssignmentCount += completedInductionIds.length;
                   } catch (inductionError) {

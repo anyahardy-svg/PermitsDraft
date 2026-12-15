@@ -872,11 +872,16 @@ async function markInductionCompletedForAdmin(contractorId, inductionId) {
   await upsertCompletedInductionProgress(contractorId, inductionId, 'Admin assigned');
 }
 
-async function postContractorCompletedInductionsApi(contractorId, inductionIds, mode = 'replace') {
+async function postContractorCompletedInductionsApi(
+  contractorId,
+  inductionIds,
+  mode = 'replace',
+  { includeCompletedMap = false } = {},
+) {
   const response = await fetch('/api/contractor-completed-inductions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contractorId, inductionIds, mode }),
+    body: JSON.stringify({ contractorId, inductionIds, mode, includeCompletedMap }),
   });
 
   if (!response.ok) {
@@ -950,16 +955,21 @@ export async function getCompletedInductionIdsForContractor(contractorId) {
 export async function setContractorCompletedInductions(
   contractorId,
   inductionIds = [],
-  { mode = 'replace' } = {}
+  { mode = 'replace', includeCompletedMap = false } = {}
 ) {
   if (!contractorId) {
     throw new Error('Contractor ID is required');
   }
 
   try {
-    await postContractorCompletedInductionsApi(contractorId, inductionIds, mode);
+    await postContractorCompletedInductionsApi(contractorId, inductionIds, mode, { includeCompletedMap });
     return [...new Set((inductionIds || []).filter(Boolean))];
   } catch (apiError) {
+    if (isAdminSessionActive() || getRequestingAdminId()) {
+      throw new Error(
+        apiError.message || 'Failed to save contractor induction completions via admin API',
+      );
+    }
     console.warn('Admin induction API unavailable, falling back to client save:', apiError.message);
   }
 
