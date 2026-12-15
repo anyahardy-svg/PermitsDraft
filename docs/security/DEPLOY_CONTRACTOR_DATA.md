@@ -4,9 +4,15 @@ Phase A wires the app to Edge **with PostgREST fallback**. Production keeps work
 
 ## 1. Deploy Edge Function
 
-In Supabase Dashboard → Edge Functions → **`contractor-data`** → deploy the **whole** folder `supabase/functions/contractor-data/` (includes `index.ts`, `contractorCompletedInductionsAdmin.ts`, `inductionReminderSchedule.ts`, `nzDates.ts`). Dashboard deploy does **not** bundle `../_shared`.
+In Supabase Dashboard → Edge Functions → **`contractor-data`** → replace **`index.ts` only** with the current file from GitHub (single-file bundle; helpers are inlined). Example raw URL after merge to `main`:
 
-Or from repo root with Supabase CLI: `supabase functions deploy contractor-data`
+`https://raw.githubusercontent.com/anyahardy-svg/PermitsDraft/main/supabase/functions/contractor-data/index.ts`
+
+Then **Deploy**. Ping `{"action":"ping"}` — expect `"version":"2026-03-28-v11"` or newer.
+
+Edit split modules under `supabase/functions/contractor-data/source-modules/`, then run `node scripts/bundle-contractor-data-edge.js` before pasting again.
+
+CLI from repo root (optional): `supabase functions deploy contractor-data`
 
 Ensure secrets match `admin-auth` (`SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`).
 
