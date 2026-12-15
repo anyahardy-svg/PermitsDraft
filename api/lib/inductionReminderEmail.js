@@ -1,6 +1,7 @@
 const { prepareEmailHtml } = require('./emailWrapper');
 const { renderTemplate } = require('./emailTemplateHelpers');
 const { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME, sendEmailViaResend } = require('./resend');
+const { formatDateNz } = require('../../lib/nzDates');
 const {
   classifyInductionReminderKind,
   isInductionExpiryValid,
@@ -77,45 +78,44 @@ async function getEmailTemplate(type) {
   return FALLBACK_TEMPLATE;
 }
 
-function formatExpiry(expiryYmd) {
-  if (!expiryYmd) {
+function formatExpiry(expiryRaw) {
+  if (expiryRaw == null || expiryRaw === '') {
     return 'soon';
   }
-  const date = new Date(`${expiryYmd}T00:00:00.000Z`);
-  if (Number.isNaN(date.getTime())) {
-    return String(expiryYmd);
+  const trimmed = String(expiryRaw).trim();
+  const ymd = normalizeInductionExpiryYmd(expiryRaw);
+  if (!ymd && !trimmed) {
+    return 'soon';
   }
-  return date.toLocaleDateString('en-NZ', {
-    day: '2-digit',
-    month: 'long',
-    year: 'numeric',
-    timeZone: 'Pacific/Auckland',
-  });
+  const hasTime = !/^\d{4}-\d{2}-\d{2}$/.test(trimmed);
+  return formatDateNz(ymd || expiryRaw, { includeTime: hasTime });
 }
 
 function buildReminderCopy(contractor) {
   const kind = classifyInductionReminderKind(contractor);
-  const expiryYmd = normalizeInductionExpiryYmd(
-    contractor.induction_expiry || contractor.inductionExpiry,
-  );
+  const expiryRaw = contractor.induction_expiry || contractor.inductionExpiry;
+  const expiryYmd = normalizeInductionExpiryYmd(expiryRaw);
   if (kind === 'renewal') {
     if (expiryYmd && !isInductionExpiryValid(expiryYmd)) {
       return {
         kind,
+        expiryYmd,
         reminderTitle: 'Your site induction has expired',
-        reminderBody: `Your induction expired on ${formatExpiry(expiryYmd)}. Please complete a returning induction before you next sign in on site.`,
+        reminderBody: `Your induction expired on ${formatExpiry(expiryRaw || expiryYmd)}. Please complete a returning induction before you next sign in on site.`,
       };
     }
     return {
       kind,
+      expiryYmd,
       reminderTitle: 'Your site induction is due for renewal',
       reminderBody: expiryYmd
-        ? `Your induction for sites under our programme expires on ${formatExpiry(expiryYmd)}. Please complete a returning induction before you next sign in on site.`
+        ? `Your induction for sites under our programme expires on ${formatExpiry(expiryRaw || expiryYmd)}. Please complete a returning induction before you next sign in on site.`
         : 'Please complete a returning site induction before you next sign in on site.',
     };
   }
   return {
     kind,
+    expiryYmd,
     reminderTitle: 'Please complete your site induction',
     reminderBody: 'You still need to complete your site induction before signing in. Please use the link below when you have a few minutes.',
   };
@@ -132,6 +132,10 @@ async function sendInductionReminderEmail({
   }
 
   const copy = buildReminderCopy(contractor);
+  const expiryForDisplay =
+    copy.expiryYmd != null
+      ? contractor.induction_expiry || copy.expiryYmd
+      : contractor.induction_expiry;
   const inductionUrl = getInductionUrlForKind(copy.kind);
   const reportNoLongerEmployedUrl = buildEmploymentReportUrl(contractor, {
     includeSignedLink: includeSignedEmploymentLink,
@@ -144,7 +148,7 @@ async function sendInductionReminderEmail({
     reminderTitle: copy.reminderTitle,
     reminderBody: copy.reminderBody,
     inductionUrl,
-    inductionExpiry: formatExpiry(contractor.induction_expiry),
+    inductionExpiry: formatExpiry(expiryForDisplay),
     reportNoLongerEmployedUrl,
     reportNoLongerEmployedBlock,
     supportEmail: SUPPORT_EMAIL,
