@@ -8,6 +8,7 @@ const {
   TEMPLATE_TYPE,
   sendInductionReminderEmail,
 } = require('../lib/inductionReminderEmail');
+const { enrichContractorForInductionReminder } = require('../lib/contractorInductionReminderContext');
 
 const CONTRACTOR_SELECT = `
   id,
@@ -173,7 +174,11 @@ async function runInductionReminders({ dryRun = false, remainingQuota = 0 } = {}
 
     try {
       const companyName = await fetchCompanyName(adminClient, contractor.company_id);
-      const sendResult = await sendInductionReminderEmail({ contractor, companyName });
+      const reminderContractor = await enrichContractorForInductionReminder(adminClient, contractor);
+      const sendResult = await sendInductionReminderEmail({
+        contractor: reminderContractor,
+        companyName,
+      });
       await markReminderSent(adminClient, contractor);
       await logEmailSend(adminClient, {
         email_type: TEMPLATE_TYPE,
@@ -242,8 +247,9 @@ async function sendContractorInductionReminderById(adminClient, contractorId, { 
   }
 
   const companyName = await fetchCompanyName(adminClient, contractor.company_id);
+  const reminderContractor = await enrichContractorForInductionReminder(adminClient, contractor);
   const sendResult = await sendInductionReminderEmail({
-    contractor,
+    contractor: reminderContractor,
     companyName,
     includeSignedEmploymentLink: true,
   });

@@ -29,7 +29,11 @@ module.exports = async function handler(req, res) {
       return res.status(400).json({ error: 'Missing toEmail' });
     }
 
-    const normalizedKind = reminderKind === 'renewal' ? 'renewal' : 'incomplete';
+    const normalizedKind = reminderKind === 'renewal'
+      ? 'renewal'
+      : reminderKind === 'expired'
+        ? 'expired'
+        : 'incomplete';
 
     const sendResult = await sendTestInductionReminderEmail({
       toEmail: normalizedEmail,

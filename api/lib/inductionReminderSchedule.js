@@ -34,12 +34,28 @@ function addUtcMonths(date, months) {
   return next;
 }
 
+function normalizeInductionExpiryYmd(expiry) {
+  if (expiry == null || expiry === '') {
+    return null;
+  }
+  const trimmed = String(expiry).trim();
+  if (/^\d{4}-\d{2}-\d{2}$/.test(trimmed)) {
+    return trimmed;
+  }
+  const date = expiry instanceof Date ? expiry : new Date(trimmed);
+  if (Number.isNaN(date.getTime())) {
+    return null;
+  }
+  return getNzYmd(date);
+}
+
 function isInductionExpiryValid(expiryYmd) {
-  if (!expiryYmd || typeof expiryYmd !== 'string') {
+  const normalized = normalizeInductionExpiryYmd(expiryYmd);
+  if (!normalized) {
     return false;
   }
   const today = getNzYmd();
-  return expiryYmd >= today;
+  return normalized >= today;
 }
 
 function ymdToUtcDate(expiryYmd) {
@@ -47,8 +63,13 @@ function ymdToUtcDate(expiryYmd) {
 }
 
 function classifyInductionReminderKind(contractor) {
-  const expiry = contractor?.induction_expiry || contractor?.inductionExpiry;
-  if (isInductionExpiryValid(expiry)) {
+  if (contractor?._hadPriorInduction) {
+    return 'renewal';
+  }
+  const expiry = normalizeInductionExpiryYmd(
+    contractor?.induction_expiry || contractor?.inductionExpiry,
+  );
+  if (expiry) {
     return 'renewal';
   }
   return 'incomplete';
@@ -118,6 +139,7 @@ module.exports = {
   getInductionPreExpiryReminderDays,
   getInductionReminderIntervalDays,
   isInductionExpiryValid,
+  normalizeInductionExpiryYmd,
   scheduleInductionNextReminderAfterCompletion,
   scheduleInductionNextReminderAt,
 };
