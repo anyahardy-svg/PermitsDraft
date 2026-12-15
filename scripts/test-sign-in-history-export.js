@@ -17,6 +17,6 @@ const panelSource = fs.readFileSync(
   'utf8',
 );
 assert.match(panelSource, /exportSignInsCsv/);
-assert.match(panelSource, />Export</);
+assert.match(panelSource, /Export CSV/);
 
 console.log('✅ sign-in history export tests passed');
