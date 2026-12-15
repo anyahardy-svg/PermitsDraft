@@ -1,6 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
-const VERSION = "2026-03-23-v15";
+const VERSION = "2026-03-23-v16";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -205,6 +205,31 @@ function loginSuccessResponse(adminUser: AdminLoginRow) {
 }
 
 type AdminUserWithHash = AdminLoginRow & { password_hash?: string | null };
+
+const COMPANY_ADMIN_USER_FK_COLUMNS = [
+  "assigned_manager_id",
+  "assigned_hs_person_id",
+  "manager_approved_by",
+  "hs_approved_by",
+] as const;
+
+/** Clear company FK references so admin_users rows can be deleted safely. */
+async function detachAdminUserFromCompanies(
+  supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
+  adminUserId: string,
+): Promise<{ error: string | null }> {
+  for (const column of COMPANY_ADMIN_USER_FK_COLUMNS) {
+    const { error } = await supabase
+      .from("companies")
+      .update({ [column]: null })
+      .eq(column, adminUserId);
+    if (error) {
+      console.error(`admin-auth detachAdminUserFromCompanies ${column}:`, error.message);
+      return { error: error.message };
+    }
+  }
+  return { error: null };
+}
 
 async function fetchAdminByEmail(
   supabase: NonNullable<ReturnType<typeof getSupabaseAdmin>>,
@@ -683,6 +708,11 @@ Deno.serve(async (req) => {
       }
       if (userId === requesterId) {
         return jsonResponse({ success: false, error: "You cannot delete your own account" }, 400);
+      }
+
+      const detach = await detachAdminUserFromCompanies(supabase, userId);
+      if (detach.error) {
+        return jsonResponse({ success: false, error: detach.error }, 400);
       }
 
       const { error } = await supabase.from("admin_users").delete().eq("id", userId);

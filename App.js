@@ -2198,6 +2198,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
   const [adminCurrentView, setAdminCurrentView] = useState('dashboard'); // 'dashboard', 'admin-users', 'legal-documents'
   const [showAdminLoginModal, setShowAdminLoginModal] = useState(false);
   const [showAddAdminModal, setShowAddAdminModal] = useState(false);
+  const [adminFormExpanded, setAdminFormExpanded] = useState(false);
   const [newAdminForm, setNewAdminForm] = useState({ email: '', name: '', role: 'manager', siteIds: [] });
   const [addAdminLoading, setAddAdminLoading] = useState(false);
   const [adminList, setAdminList] = useState([]);
@@ -2624,6 +2625,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
 
   const resetAddAdminModalState = () => {
     setShowAddAdminModal(false);
+    setAdminFormExpanded(false);
     setAdminList([]);
     setAdminSearchText('');
     setAdminSiteFilter('All');
@@ -9105,6 +9107,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
         onNavigate={setCurrentScreen}
         onShowAddAdminModal={() => {
           setAdminSiteFilterBU('All');
+          setAdminFormExpanded(false);
           setShowAddAdminModal(true);
         }}
         styles={styles}
@@ -26094,10 +26097,24 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
           </View>
 
           <ScrollView style={{ flex: 1, padding: 16 }}>
-            {/* Add New Admin Section */}
-            <View style={{ marginBottom: 32 }}>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 16 }}>Add New Admin</Text>
-              
+            {/* Add New Admin — collapsed by default so the admin list stays primary */}
+            <View style={[styles.section, { marginBottom: 24 }]}>
+              <TouchableOpacity
+                style={[
+                  styles.adminDatabaseAddHeader,
+                  Platform.OS === 'web' ? { cursor: 'pointer' } : null,
+                ]}
+                accessibilityRole="button"
+                accessibilityState={{ expanded: adminFormExpanded }}
+                onPress={() => setAdminFormExpanded((expanded) => !expanded)}
+              >
+                <Text style={styles.adminDatabaseAddHeaderTitle}>
+                  {adminFormExpanded ? 'Add Admin' : '+ Add admin'}
+                </Text>
+                <Text style={styles.adminDatabaseAddHeaderIcon}>{adminFormExpanded ? '▲' : '▼'}</Text>
+              </TouchableOpacity>
+              {adminFormExpanded && (
+              <View style={styles.sectionContent}>
               {/* Email Input */}
               <View style={{ marginBottom: 16 }}>
                 <Text style={{ fontSize: 14, fontWeight: '600', color: '#374151', marginBottom: 8 }}>Email</Text>
@@ -26191,11 +26208,13 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                   <Text style={{ color: 'white', fontWeight: '600' }}>Create Admin</Text>
                 )}
               </TouchableOpacity>
+              </View>
+              )}
             </View>
 
             {/* All Admins Section */}
             <View>
-              <Text style={{ fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 16 }}>Existing Admins</Text>
+              <Text style={{ fontSize: 16, fontWeight: '700', color: '#1F2937', marginBottom: 16 }}>Admin users</Text>
 
               <View style={{ marginBottom: 16, gap: 12 }}>
                 <TextInput
