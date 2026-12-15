@@ -34,10 +34,17 @@ assert.match(
   /setContractorCompletedInductions as saveContractorCompletedInductions/
 );
 assert.match(appSource, /await saveContractorCompletedInductions\(/);
+assert.match(appSource, /includeCompletedMap:\s*false/);
 assert.doesNotMatch(
   appSource,
   /await setContractorCompletedInductions\(/
 );
+
+const apiHandlerSource = fs.readFileSync(
+  path.join(__dirname, '..', 'api', 'contractor-completed-inductions.js'),
+  'utf8',
+);
+assert.match(apiHandlerSource, /includeCompletedMap/);
 
 function findColumnIndex(headers, matchers) {
   for (const matcher of matchers) {

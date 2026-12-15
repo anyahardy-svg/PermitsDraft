@@ -1,6 +1,5 @@
 const { getSupabaseAdmin } = require('../supabaseAdmin');
 const { scheduleInductionNextReminderAfterCompletion } = require('./inductionReminderSchedule');
-const { getNzYmdYearsFrom } = require('../../lib/nzDates');
 const { getNzIsoYearsFrom, getNzYmdYearsFrom } = require('./nzDates');
 
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
@@ -159,6 +158,45 @@ async function syncSiteRecordsForInductions(admin, contractorId, inductionIds) {
   }
 }
 
+function isMissingReminderColumnError(error) {
+  const message = String(error?.message || error || '').toLowerCase();
+  return message.includes('induction_next_reminder_at')
+    || message.includes('reported_no_longer_employed_at')
+    || message.includes('does not exist');
+}
+
+async function updateInductionReminderScheduleAfterCompletion(admin, contractorId) {
+  const { data: contractorRow, error: contractorFetchError } = await admin
+    .from('contractors')
+    .select('induction_expiry')
+    .eq('id', contractorId)
+    .maybeSingle();
+  if (contractorFetchError) {
+    throw contractorFetchError;
+  }
+
+  const { error: reminderError } = await admin
+    .from('contractors')
+    .update({
+      induction_next_reminder_at: scheduleInductionNextReminderAfterCompletion({
+        completedAt: new Date(),
+        induction_expiry: contractorRow?.induction_expiry,
+      }),
+      reported_no_longer_employed_at: null,
+    })
+    .eq('id', contractorId);
+
+  if (reminderError) {
+    if (isMissingReminderColumnError(reminderError)) {
+      console.warn(
+        'contractor induction save: reminder schedule columns unavailable; run induction reminder migration in Supabase',
+      );
+      return;
+    }
+    throw reminderError;
+  }
+}
+
 async function ensureContractorExpiry(admin, contractorId) {
   const { data: contractor, error } = await admin
     .from('contractors')
@@ -227,27 +265,7 @@ async function setContractorCompletedInductionsAdmin(contractorId, inductionIds 
   if (uniqueTargetIds.length > 0) {
     await syncSiteRecordsForInductions(admin, contractorId, uniqueTargetIds);
     await ensureContractorExpiry(admin, contractorId);
-    const { data: contractorRow, error: contractorFetchError } = await admin
-      .from('contractors')
-      .select('induction_expiry')
-      .eq('id', contractorId)
-      .maybeSingle();
-    if (contractorFetchError) {
-      throw contractorFetchError;
-    }
-    const { error: reminderError } = await admin
-      .from('contractors')
-      .update({
-        induction_next_reminder_at: scheduleInductionNextReminderAfterCompletion({
-          completedAt: new Date(),
-          induction_expiry: contractorRow?.induction_expiry,
-        }),
-        reported_no_longer_employed_at: null,
-      })
-      .eq('id', contractorId);
-    if (reminderError) {
-      throw reminderError;
-    }
+    await updateInductionReminderScheduleAfterCompletion(admin, contractorId);
   }
 
   return uniqueTargetIds;
