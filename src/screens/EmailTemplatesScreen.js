@@ -14,6 +14,7 @@ import {
   getAllEmailTemplates,
   updateEmailTemplate,
   sendTestAccreditationReminderEmail,
+  sendTestInductionReminderEmail,
 } from '../api/emailTemplates';
 
 const { width } = Dimensions.get('window');
@@ -27,6 +28,11 @@ const VARIABLE_DESCRIPTIONS = {
   signupUrlButtonTable: 'Ready-made sign-up button wrapped in a centered table',
   formUrl: 'Secure supplier accreditation form link (contractorhq.co.nz/supplier-form?token=...)',
   supportEmail: 'Support email address',
+  contractorName: 'Contractor receiving the reminder',
+  reminderTitle: 'Heading set by the system (incomplete vs renewal)',
+  reminderBody: 'Main message set by the system (incomplete vs renewal)',
+  inductionUrl: 'Link to the public induction flow',
+  inductionExpiry: 'Formatted induction expiry date',
   adminName: 'Admin user name',
   setupUrl: 'Password setup link',
   resetUrl: 'Password reset link',
@@ -64,6 +70,8 @@ const EmailTemplatesScreen = () => {
   const [testEmail, setTestEmail] = useState('');
   const [testCompanyName, setTestCompanyName] = useState('Test Company Ltd');
   const [testContactName, setTestContactName] = useState('Test Contact');
+  const [testContractorName, setTestContractorName] = useState('Test Contractor');
+  const [testInductionReminderKind, setTestInductionReminderKind] = useState('incomplete');
   const [sendingTestEmail, setSendingTestEmail] = useState(false);
 
   // Load templates on mount
@@ -125,6 +133,37 @@ const EmailTemplatesScreen = () => {
   const handleCancel = () => {
     if (selectedTemplate) {
       selectTemplate(selectedTemplate);
+    }
+  };
+
+  const handleSendTestInductionReminder = async () => {
+    const email = testEmail.trim();
+    if (!email) {
+      Alert.alert('Missing email', 'Enter your email address to receive the test.');
+      return;
+    }
+
+    setSendingTestEmail(true);
+    try {
+      const result = await sendTestInductionReminderEmail({
+        toEmail: email,
+        contractorName: testContractorName.trim() || 'Test Contractor',
+        companyName: testCompanyName.trim() || 'Test Company Ltd',
+        reminderKind: testInductionReminderKind,
+      });
+
+      if (result.success) {
+        Alert.alert(
+          'Test email sent',
+          `A test induction reminder (${result.reminderKind || testInductionReminderKind}) was sent to ${email}. Check your inbox and spam folder. This does not change any contractor reminder dates or the cron job.`,
+        );
+      } else {
+        Alert.alert('Send failed', result.error || 'Could not send test induction reminder email.');
+      }
+    } catch (error) {
+      Alert.alert('Send failed', error.message || 'Could not send test induction reminder email.');
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -328,6 +367,87 @@ const EmailTemplatesScreen = () => {
                     <Text style={styles.htmlPreviewText}>{formData.html_content.substring(0, 500)}...</Text>
                   </View>
                 </View>
+
+                {selectedTemplate.type === 'induction-reminder' && (
+                  <View style={styles.testEmailBox}>
+                    <Text style={styles.testEmailTitle}>Send test induction reminder</Text>
+                    <Text style={styles.testEmailHelp}>
+                      Sends one induction reminder to your inbox using the saved template plus the automatic logos and Contact Us footer. Choose incomplete vs renewal to preview the two message variants. This does not update contractor records or reminder schedules.
+                    </Text>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Your email address</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={testEmail}
+                        onChangeText={setTestEmail}
+                        placeholder="you@example.com"
+                        autoCapitalize="none"
+                        keyboardType="email-address"
+                        editable={!sendingTestEmail}
+                      />
+                    </View>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Sample contractor name (optional)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={testContractorName}
+                        onChangeText={setTestContractorName}
+                        placeholder="Test Contractor"
+                        editable={!sendingTestEmail}
+                      />
+                    </View>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Sample company name (optional)</Text>
+                      <TextInput
+                        style={styles.input}
+                        value={testCompanyName}
+                        onChangeText={setTestCompanyName}
+                        placeholder="Test Company Ltd"
+                        editable={!sendingTestEmail}
+                      />
+                    </View>
+                    <View style={styles.formGroup}>
+                      <Text style={styles.label}>Message variant</Text>
+                      <View style={{ flexDirection: 'row', gap: 8, flexWrap: 'wrap' }}>
+                        {[
+                          { id: 'incomplete', label: 'Needs induction' },
+                          { id: 'renewal', label: 'Renewal due' },
+                        ].map((option) => (
+                          <TouchableOpacity
+                            key={option.id}
+                            style={[
+                              styles.button,
+                              {
+                                paddingVertical: 8,
+                                paddingHorizontal: 12,
+                                backgroundColor: testInductionReminderKind === option.id ? '#2563EB' : '#E5E7EB',
+                              },
+                            ]}
+                            onPress={() => setTestInductionReminderKind(option.id)}
+                            disabled={sendingTestEmail}
+                          >
+                            <Text style={{
+                              color: testInductionReminderKind === option.id ? 'white' : '#374151',
+                              fontWeight: '600',
+                            }}
+                            >
+                              {option.label}
+                            </Text>
+                          </TouchableOpacity>
+                        ))}
+                      </View>
+                    </View>
+                    <TouchableOpacity
+                      style={[styles.button, styles.testEmailButton]}
+                      onPress={handleSendTestInductionReminder}
+                      disabled={sendingTestEmail}
+                    >
+                      <Text style={styles.buttonText}>
+                        {sendingTestEmail ? 'Sending test...' : 'Send test induction reminder'}
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                )}
 
                 {selectedTemplate.type === 'invitation-reminder' && (
                   <View style={styles.testEmailBox}>

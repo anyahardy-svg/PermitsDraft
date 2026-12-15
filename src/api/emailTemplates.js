@@ -152,6 +152,38 @@ const TEMPLATE_VARIABLE_DEFAULTS = {
  * Send a one-off test accreditation reminder email (includes logos + footer).
  * Does not update company reminder tracking or affect the cron batch.
  */
+export const sendTestInductionReminderEmail = async ({
+  toEmail,
+  contractorName,
+  companyName,
+  reminderKind = 'incomplete',
+}) => {
+  try {
+    const response = await fetch('/api/send-test-induction-reminder', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        toEmail,
+        contractorName,
+        companyName,
+        reminderKind,
+      }),
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      return { success: false, error: data.error || 'Failed to send test induction reminder email' };
+    }
+
+    return { success: true, message: data.message, messageId: data.messageId, reminderKind: data.reminderKind };
+  } catch (error) {
+    console.error('Error sending test induction reminder:', error.message);
+    return { success: false, error: error.message };
+  }
+};
+
 export const sendTestAccreditationReminderEmail = async ({
   toEmail,
   companyName,
