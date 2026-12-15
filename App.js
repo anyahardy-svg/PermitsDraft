@@ -81,8 +81,11 @@ import {
   shouldShowContractorAuthGuard,
 } from './src/utils/contractorRouteAuth';
 import {
+  CONTRACTOR_EMPLOYMENT_FILTER_ACTIVE,
+  CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT,
   CONTRACTOR_FILTER_NO_COMPANY,
   contractorPassesAdminFilters,
+  contractorReportedNoLongerEmployed,
 } from './src/utils/contractorDatabaseFilters';
 import {
   formatInductionExpiryForCsv,
@@ -3253,6 +3256,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
   const [showContractorCompanyFilterDropdown, setShowContractorCompanyFilterDropdown] = useState(false);
   const [contractorBusinessUnitFilter, setContractorBusinessUnitFilter] = useState('All');
   const [contractorSiteFilter, setContractorSiteFilter] = useState('All');
+  const [contractorEmploymentFilter, setContractorEmploymentFilter] = useState('All');
   const [companySearchText, setCompanySearchText] = useState('');
   const [companyFilterBusinessUnit, setCompanyFilterBusinessUnit] = useState('All');
   const [companiesTablePage, setCompaniesTablePage] = useState(1);
@@ -14617,6 +14621,7 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
       companyFilter: contractorCompanyFilter,
       businessUnitFilter: contractorBusinessUnitFilter,
       siteFilter: contractorSiteFilter,
+      employmentFilter: contractorEmploymentFilter,
     }));
 
     const handleExportCSV = () => {
@@ -14728,6 +14733,48 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
               
               <Text style={styles.label}>Phone Number (Optional)</Text>
               <TextInput style={styles.input} value={currentContractor.phone} onChangeText={text => setCurrentContractor(prev => ({ ...prev, phone: text }))} placeholder="027 123 4567" keyboardType="phone-pad" />
+
+              {editingContractor && contractorReportedNoLongerEmployed(selectedContractor || currentContractor) && (
+                <View style={{
+                  marginBottom: 16,
+                  padding: 12,
+                  backgroundColor: '#FEF3C7',
+                  borderLeftWidth: 4,
+                  borderLeftColor: '#F59E0B',
+                  borderRadius: 6,
+                }}
+                >
+                  <Text style={{ fontSize: 14, fontWeight: '700', color: '#92400E', marginBottom: 6 }}>
+                    Contractor reported they no longer work here
+                  </Text>
+                  <Text style={{ fontSize: 13, color: '#78350F', marginBottom: 10 }}>
+                    Reported {formatDateNZ((selectedContractor || currentContractor).reported_no_longer_employed_at || (selectedContractor || currentContractor).reportedNoLongerEmployedAt) || 'recently'}. Review this profile and delete or clear the flag after cleanup.
+                  </Text>
+                  <TouchableOpacity
+                    style={{ alignSelf: 'flex-start', paddingVertical: 8, paddingHorizontal: 12, backgroundColor: '#D97706', borderRadius: 6 }}
+                    onPress={async () => {
+                      try {
+                        const expiryForSchedule = selectedContractor?.induction_expiry
+                          || selectedContractor?.inductionExpiry
+                          || null;
+                        await updateContractor(currentContractor.id, {
+                          reported_no_longer_employed_at: null,
+                          ...(expiryForSchedule ? { induction_expiry: expiryForSchedule } : {}),
+                        });
+                        const freshContractors = await listContractors();
+                        setContractors(freshContractors);
+                        setSelectedContractor((prev) => prev ? { ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null } : prev);
+                        setCurrentContractor((prev) => ({ ...prev, reported_no_longer_employed_at: null, reportedNoLongerEmployedAt: null }));
+                        window.alert('Cleared the "reported left" flag. Induction reminders will reschedule from this contractor\'s induction expiry (or monthly if not inducted).');
+                      } catch (clearError) {
+                        window.alert('Failed to clear flag: ' + clearError.message);
+                      }
+                    }}
+                  >
+                    <Text style={{ color: 'white', fontWeight: '600', fontSize: 13 }}>Clear reported-left flag</Text>
+                  </TouchableOpacity>
+                </View>
+              )}
               
               <Text style={styles.label}>Business Units *</Text>
               <Text style={{ color: '#6B7280', marginBottom: 8 }}>Select one or more business units (tap to toggle):</Text>
@@ -15320,6 +15367,35 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                     <option key={site.id} value={site.id}>{site.name}</option>
                   ))}
                 </select>
+
+                <Text style={[styles.label, { fontSize: 14, marginTop: 16, marginBottom: 8 }]}>Employment status:</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {[
+                    { id: 'All', label: 'All' },
+                    { id: CONTRACTOR_EMPLOYMENT_FILTER_ACTIVE, label: 'Active' },
+                    { id: CONTRACTOR_EMPLOYMENT_FILTER_REPORTED_LEFT, label: 'Reported left' },
+                  ].map((option) => (
+                    <TouchableOpacity
+                      key={option.id}
+                      style={[
+                        { paddingHorizontal: 10, paddingVertical: 6, borderRadius: 6, borderWidth: 1 },
+                        contractorEmploymentFilter === option.id
+                          ? { backgroundColor: '#F59E0B', borderColor: '#F59E0B' }
+                          : { backgroundColor: 'white', borderColor: '#D1D5DB' },
+                      ]}
+                      onPress={() => setContractorEmploymentFilter(option.id)}
+                    >
+                      <Text style={{
+                        color: contractorEmploymentFilter === option.id ? 'white' : '#374151',
+                        fontWeight: '500',
+                        fontSize: 11,
+                      }}
+                      >
+                        {option.label}
+                      </Text>
+                    </TouchableOpacity>
+                  ))}
+                </View>
               </View>
             )}
 
@@ -15376,7 +15452,12 @@ const PermitManagementApp = ({ initialSiteId, onBackToKiosk, initialAdminRoute, 
                             alignItems: 'center'
                           }}
                         >
-                          <Text style={[{ width: columns.name, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.name}</Text>
+                          <Text style={[{ width: columns.name, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>
+                            {contractor.name}
+                            {contractorReportedNoLongerEmployed(contractor) ? (
+                              <Text style={{ color: '#B45309', fontWeight: '700' }}>{'\n'}Left (reported)</Text>
+                            ) : null}
+                          </Text>
                           <Text style={[{ width: columns.email, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.email}</Text>
                           <Text style={[{ width: columns.phone, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{formatPhoneNumber(contractor.phone) || '-'}</Text>
                           <Text style={[{ width: columns.company, padding: 12, fontSize: 14, color: '#1F2937' }, styles.tableBorder]}>{contractor.companyName || contractor.company || '-'}</Text>

@@ -26,6 +26,7 @@ import ContractorAuthScreen from './ContractorAuthScreen';
 import HelpModal from '../components/HelpModal';
 import ContractorAttachmentsSection from '../components/ContractorAttachmentsSection';
 import { copyContractorInductionLink, getContractorInductionUrl } from '../utils/inductionLinks';
+import { reportContractorNoLongerEmployed } from '../api/contractorEmployment';
 import {
   CONTRACTOR_HUB_PTOW_ENABLED,
   isContractorAdminTabEnabled,
@@ -73,6 +74,8 @@ export default function ContractorAdminScreen({
   const [profileEmail, setProfileEmail] = useState('');
   const [profilePhone, setProfilePhone] = useState('');
   const [savingProfile, setSavingProfile] = useState(false);
+  const [reportingNoLongerEmployed, setReportingNoLongerEmployed] = useState(false);
+  const [reportedNoLongerEmployedAt, setReportedNoLongerEmployedAt] = useState(null);
   const [jseaTemplates, setJseaTemplates] = useState([]);
   const [permitTemplates, setPermitTemplates] = useState([]);
   const [loadingJsea, setLoadingJsea] = useState(false);
@@ -186,6 +189,18 @@ export default function ContractorAdminScreen({
       window.history.replaceState({}, '', newUrl);
     }
     
+    try {
+      const { data: contractorRow } = await supabase
+        .from('contractors')
+        .select('reported_no_longer_employed_at')
+        .eq('id', contractorInfo.contractorId)
+        .maybeSingle();
+      setReportedNoLongerEmployedAt(contractorRow?.reported_no_longer_employed_at || null);
+    } catch (reportedError) {
+      console.warn('Could not load employment status:', reportedError?.message);
+      setReportedNoLongerEmployedAt(null);
+    }
+
     // Fetch company name for filtering templates
     try {
       const company = await getCompany(contractorInfo.companyId);
@@ -224,6 +239,7 @@ export default function ContractorAdminScreen({
     setLoggedInCompanyName(null);
     setSelectedCompanyId(null);
     setActiveTab(null);
+    setReportedNoLongerEmployedAt(null);
 
     if (typeof onContractorAdminLogout === 'function') {
       onContractorAdminLogout();
@@ -2096,6 +2112,80 @@ export default function ContractorAdminScreen({
                   {loggedInContractorPhone || 'Not provided'}
                 </Text>
               </View>
+            </View>
+
+            <View style={{
+              marginBottom: 16,
+              padding: 16,
+              backgroundColor: reportedNoLongerEmployedAt ? '#F3F4F6' : '#FFFBEB',
+              borderRadius: 8,
+              borderWidth: 1,
+              borderColor: reportedNoLongerEmployedAt ? '#D1D5DB' : '#FCD34D',
+            }}
+            >
+              <Text style={{ fontSize: 15, fontWeight: '700', color: '#1F2937', marginBottom: 6 }}>
+                Employment with {loggedInCompanyName || 'your company'}
+              </Text>
+              {reportedNoLongerEmployedAt ? (
+                <Text style={{ fontSize: 14, color: '#4B5563', lineHeight: 20 }}>
+                  You reported on {new Date(reportedNoLongerEmployedAt).toLocaleDateString('en-NZ')} that you no longer work here. Your company has been notified. Contact them if this was a mistake.
+                </Text>
+              ) : (
+                <>
+                  <Text style={{ fontSize: 14, color: '#4B5563', lineHeight: 20, marginBottom: 12 }}>
+                    If you no longer work for this company, let us know so they can remove your contractor profile.
+                  </Text>
+                  <TouchableOpacity
+                    disabled={reportingNoLongerEmployed}
+                    onPress={() => {
+                      Alert.alert(
+                        'No longer work here?',
+                        `This will notify ${loggedInCompanyName || 'your company'} that you no longer work there. You will stop receiving induction reminder emails.`,
+                        [
+                          { text: 'Cancel', style: 'cancel' },
+                          {
+                            text: 'Yes, report',
+                            style: 'destructive',
+                            onPress: async () => {
+                              setReportingNoLongerEmployed(true);
+                              try {
+                                const result = await reportContractorNoLongerEmployed({
+                                  contractorId: loggedInContractorId,
+                                  email: loggedInContractorEmail,
+                                });
+                                const reportedAt = result.reportedAt || new Date().toISOString();
+                                setReportedNoLongerEmployedAt(reportedAt);
+                                showUserMessage(
+                                  'Recorded',
+                                  result.notifiedCompanyContact
+                                    ? 'Your company contact has been emailed to review your profile.'
+                                    : 'Your status was updated. Your company can review your profile in the admin portal.',
+                                );
+                              } catch (reportError) {
+                                Alert.alert('Error', reportError.message || 'Could not update employment status');
+                              } finally {
+                                setReportingNoLongerEmployed(false);
+                              }
+                            },
+                          },
+                        ],
+                      );
+                    }}
+                    style={{
+                      alignSelf: 'flex-start',
+                      paddingVertical: 10,
+                      paddingHorizontal: 14,
+                      backgroundColor: '#F59E0B',
+                      borderRadius: 6,
+                      opacity: reportingNoLongerEmployed ? 0.7 : 1,
+                    }}
+                  >
+                    <Text style={{ color: 'white', fontWeight: '700' }}>
+                      {reportingNoLongerEmployed ? 'Saving…' : 'I no longer work here'}
+                    </Text>
+                  </TouchableOpacity>
+                </>
+              )}
             </View>
 
             <TouchableOpacity
