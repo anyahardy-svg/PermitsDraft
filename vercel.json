@@ -262,6 +262,14 @@
       "destination": "/index.html"
     },
     {
+      "source": "/contractor-admin/profile",
+      "destination": "/index.html"
+    },
+    {
+      "source": "/contractor-admin/profile/",
+      "destination": "/index.html"
+    },
+    {
       "source": "/permits",
       "destination": "/index.html"
     },

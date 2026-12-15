@@ -33,6 +33,8 @@ const VARIABLE_DESCRIPTIONS = {
   reminderBody: 'Main message set by the system (incomplete vs renewal)',
   inductionUrl: 'Link to the public induction flow',
   inductionExpiry: 'Formatted induction expiry date',
+  reportNoLongerEmployedUrl: 'One-click link to report no longer employed (signed URL in live reminders)',
+  reportNoLongerEmployedBlock: 'Pre-built HTML paragraph with “I no longer work here” button',
   adminName: 'Admin user name',
   setupUrl: 'Password setup link',
   resetUrl: 'Password reset link',
