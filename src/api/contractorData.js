@@ -330,7 +330,7 @@ export async function contractorDataGetCompletedInductionsByContractor(requestin
 export async function contractorDataSetCompletedInductions(
   contractorId,
   inductionIds = [],
-  { mode = 'replace', requestingAdminId } = {},
+  { mode = 'replace', includeCompletedMap = false, requestingAdminId } = {},
 ) {
   const adminId = requestingAdminId || getRequestingAdminId();
   const { data: result, error: invokeError } = await invokeContractorData({
@@ -338,6 +338,7 @@ export async function contractorDataSetCompletedInductions(
     contractorId,
     inductionIds,
     mode,
+    includeCompletedMap,
     requestingAdminId: adminId,
   });
 

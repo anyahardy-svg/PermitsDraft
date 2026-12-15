@@ -937,12 +937,23 @@ Deno.serve(async (req) => {
       if (!contractorId) {
         return jsonResponse({ success: false, error: "Missing contractor id" }, 400);
       }
+      const includeCompletedMap = body.includeCompletedMap === true;
       const savedIds = await setContractorCompletedInductionsAdmin(
         supabase,
         contractorId,
         inductionIds,
         { mode },
       );
+      if (!includeCompletedMap) {
+        return jsonResponse({
+          success: true,
+          data: {
+            contractorId,
+            inductionIds: savedIds,
+          },
+          version: VERSION,
+        });
+      }
       const completedByContractor = await getCompletedInductionsByContractorAdmin(supabase);
       return jsonResponse({
         success: true,
@@ -950,6 +961,7 @@ Deno.serve(async (req) => {
           contractorId,
           inductionIds: savedIds,
           inductionNames: completedByContractor[contractorId] || [],
+          completedByContractor,
         },
         version: VERSION,
       });

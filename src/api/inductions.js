@@ -874,16 +874,29 @@ async function markInductionCompletedForAdmin(contractorId, inductionId) {
   await upsertCompletedInductionProgress(contractorId, inductionId, 'Admin assigned');
 }
 
-async function postContractorCompletedInductionsViaEdge(contractorId, inductionIds, mode = 'replace') {
-  const savedIds = await contractorDataSetCompletedInductions(contractorId, inductionIds, { mode });
+async function postContractorCompletedInductionsViaEdge(
+  contractorId,
+  inductionIds,
+  mode = 'replace',
+  { includeCompletedMap = false } = {},
+) {
+  const savedIds = await contractorDataSetCompletedInductions(contractorId, inductionIds, {
+    mode,
+    includeCompletedMap,
+  });
   return { contractorId, inductionIds: savedIds };
 }
 
-async function postContractorCompletedInductionsApi(contractorId, inductionIds, mode = 'replace') {
+async function postContractorCompletedInductionsApi(
+  contractorId,
+  inductionIds,
+  mode = 'replace',
+  { includeCompletedMap = false } = {},
+) {
   const response = await fetch('/api/contractor-completed-inductions', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ contractorId, inductionIds, mode }),
+    body: JSON.stringify({ contractorId, inductionIds, mode, includeCompletedMap }),
   });
 
   if (!response.ok) {
@@ -961,7 +974,7 @@ export async function getCompletedInductionIdsForContractor(contractorId) {
 export async function setContractorCompletedInductions(
   contractorId,
   inductionIds = [],
-  { mode = 'replace' } = {}
+  { mode = 'replace', includeCompletedMap = false } = {}
 ) {
   if (!contractorId) {
     throw new Error('Contractor ID is required');
@@ -969,7 +982,9 @@ export async function setContractorCompletedInductions(
 
   if (isAdminSessionActive() || getRequestingAdminId()) {
     try {
-      const edgeResult = await postContractorCompletedInductionsViaEdge(contractorId, inductionIds, mode);
+      const edgeResult = await postContractorCompletedInductionsViaEdge(contractorId, inductionIds, mode, {
+        includeCompletedMap,
+      });
       return [...new Set((edgeResult.inductionIds || inductionIds || []).filter(Boolean))];
     } catch (edgeError) {
       console.warn('Admin induction edge save failed, trying serverless API:', edgeError.message);
@@ -977,15 +992,16 @@ export async function setContractorCompletedInductions(
   }
 
   try {
-    await postContractorCompletedInductionsApi(contractorId, inductionIds, mode);
+    await postContractorCompletedInductionsApi(contractorId, inductionIds, mode, { includeCompletedMap });
     return [...new Set((inductionIds || []).filter(Boolean))];
   } catch (apiError) {
-    console.warn('Admin induction API unavailable, falling back to client save:', apiError.message);
     if (isAdminSessionActive() || getRequestingAdminId()) {
+      const detail = apiError.message || 'Failed to save contractor induction completions via admin API';
       throw new Error(
-        `${apiError.message}. Deploy contractor-data v9+ (setCompletedInductions) or configure SUPABASE_SERVICE_ROLE_KEY on the server.`,
+        `${detail}. Deploy contractor-data v9+ (setCompletedInductions) or configure SUPABASE_SERVICE_ROLE_KEY on the server.`,
       );
     }
+    console.warn('Admin induction API unavailable, falling back to client save:', apiError.message);
   }
 
   const uniqueTargetIds = [...new Set((inductionIds || []).filter(Boolean))];
