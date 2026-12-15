@@ -7,6 +7,7 @@ const {
   scheduleInductionNextReminderAfterCompletion,
   getInductionReminderIntervalDays,
 } = require('../api/lib/inductionReminderSchedule');
+const { buildReminderCopy } = require('../api/lib/inductionReminderEmail');
 
 const monthAnchor = new Date('2026-01-15T12:00:00.000Z');
 const incomplete = new Date(buildIncompleteInductionReminderAt(monthAnchor));
@@ -28,7 +29,9 @@ const afterCompletion = new Date(
 assert.strictEqual(afterCompletion.toISOString(), renewalFromExpiry.toISOString());
 
 assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2099-12-31' }), 'renewal');
-assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2020-01-01' }), 'incomplete');
+assert.strictEqual(classifyInductionReminderKind({ induction_expiry: '2020-01-01' }), 'renewal');
+assert.strictEqual(classifyInductionReminderKind({}), 'incomplete');
+assert.strictEqual(classifyInductionReminderKind({ _hadPriorInduction: true }), 'renewal');
 
 const nextForValid = computeNextInductionReminderAt(
   { induction_expiry: '2099-06-01' },

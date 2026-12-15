@@ -1,7 +1,11 @@
 const { prepareEmailHtml } = require('./emailWrapper');
 const { renderTemplate } = require('./emailTemplateHelpers');
 const { DEFAULT_FROM_EMAIL, DEFAULT_FROM_NAME, sendEmailViaResend } = require('./resend');
-const { classifyInductionReminderKind } = require('./inductionReminderSchedule');
+const {
+  classifyInductionReminderKind,
+  isInductionExpiryValid,
+  normalizeInductionExpiryYmd,
+} = require('./inductionReminderSchedule');
 
 const SUPABASE_URL = process.env.SUPABASE_URL || process.env.VITE_SUPABASE_URL;
 const SUPABASE_ANON_KEY = process.env.SUPABASE_ANON_KEY || process.env.VITE_SUPABASE_ANON_KEY;
@@ -91,12 +95,23 @@ function formatExpiry(expiryYmd) {
 
 function buildReminderCopy(contractor) {
   const kind = classifyInductionReminderKind(contractor);
-  const expiry = contractor.induction_expiry;
+  const expiryYmd = normalizeInductionExpiryYmd(
+    contractor.induction_expiry || contractor.inductionExpiry,
+  );
   if (kind === 'renewal') {
+    if (expiryYmd && !isInductionExpiryValid(expiryYmd)) {
+      return {
+        kind,
+        reminderTitle: 'Your site induction has expired',
+        reminderBody: `Your induction expired on ${formatExpiry(expiryYmd)}. Please complete a returning induction before you next sign in on site.`,
+      };
+    }
     return {
       kind,
       reminderTitle: 'Your site induction is due for renewal',
-      reminderBody: `Your induction for sites under our programme expires on ${formatExpiry(expiry)}. Please complete a returning induction before you next sign in on site.`,
+      reminderBody: expiryYmd
+        ? `Your induction for sites under our programme expires on ${formatExpiry(expiryYmd)}. Please complete a returning induction before you next sign in on site.`
+        : 'Please complete a returning site induction before you next sign in on site.',
     };
   }
   return {
@@ -159,13 +174,18 @@ async function sendTestInductionReminderEmail({
     throw new Error('Missing toEmail');
   }
 
-  const inductionExpiry = reminderKind === 'renewal' ? '2027-06-15' : '2020-01-01';
+  const testContractor = {
+    name: String(contractorName || 'Test Contractor').trim() || 'Test Contractor',
+    email: normalizedEmail,
+  };
+  if (reminderKind === 'renewal') {
+    testContractor.induction_expiry = '2027-06-15';
+  } else if (reminderKind === 'expired') {
+    testContractor.induction_expiry = '2020-01-01';
+  }
+
   return sendInductionReminderEmail({
-    contractor: {
-      name: String(contractorName || 'Test Contractor').trim() || 'Test Contractor',
-      email: normalizedEmail,
-      induction_expiry: inductionExpiry,
-    },
+    contractor: testContractor,
     companyName: String(companyName || 'Test Company Ltd').trim() || 'Test Company Ltd',
     includeSignedEmploymentLink: false,
   });
