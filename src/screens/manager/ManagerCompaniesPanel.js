@@ -33,6 +33,40 @@ import {
   accreditationApprovalStageLabel,
   getAccreditationApprovalStageForAdmin,
 } from '../../utils/accreditationApprovalUi';
+import { formatDateNz, getNzYmd, isYmdString } from '../../utils/nzDates';
+
+const TABLE_MIN_WIDTH = 1160;
+
+function isNzDateOnOrBeforeToday(value) {
+  if (!value) {
+    return false;
+  }
+  const todayYmd = getNzYmd();
+  if (isYmdString(value)) {
+    return value.trim() <= todayYmd;
+  }
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return false;
+  }
+  return getNzYmd(date) <= todayYmd;
+}
+
+function renderMatrixDateCell(value, { highlightOverdue = false } = {}) {
+  const overdue = highlightOverdue && isNzDateOnOrBeforeToday(value);
+  const label = value ? formatDateNz(value) : '—';
+  return (
+    <Text style={{
+      fontSize: 13,
+      color: overdue ? '#7F1D1D' : '#6B7280',
+      textAlign: 'center',
+      fontWeight: overdue ? '600' : '400',
+    }}
+    >
+      {overdue && value ? `⚠ ${label}` : label}
+    </Text>
+  );
+}
 
 function renderAccreditationBadge(company) {
   // Use status from listCompaniesAtSite transform; re-resolving here fails when
@@ -382,6 +416,8 @@ export default function ManagerCompaniesPanel({
                 >
                   <Text style={{ width: 240, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, borderRightWidth: 1, borderRightColor: '#2563EB' }}>Company Name</Text>
                   <Text style={{ width: 130, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>Accreditation</Text>
+                  <Text style={{ width: 130, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>PLI Expiry</Text>
+                  <Text style={{ width: 140, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>Next Reminder</Text>
                   <Text style={{ width: 150, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>Training Records</Text>
                   <Text style={{ width: 150, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>Training Matrices</Text>
                   <Text style={{ width: 120, padding: 12, fontWeight: 'bold', color: '#FFFFFF', fontSize: 14, textAlign: 'center', borderRightWidth: 1, borderRightColor: '#2563EB' }}>Attachments</Text>
@@ -390,7 +426,7 @@ export default function ManagerCompaniesPanel({
 
                 <ScrollView nestedScrollEnabled style={{ maxHeight: tableBodyMaxHeight }} showsVerticalScrollIndicator>
                   {filteredAtSite.length === 0 ? (
-                    <View style={{ padding: 20, width: 890 }}>
+                    <View style={{ padding: 20, width: TABLE_MIN_WIDTH }}>
                       <Text style={{ color: '#6B7280', textAlign: 'center' }}>No companies match your search.</Text>
                     </View>
                   ) : null}
@@ -416,6 +452,17 @@ export default function ManagerCompaniesPanel({
                         >
                           {renderAccreditationBadge(company)}
                         </TouchableOpacity>
+                        <View style={{ width: 130, padding: 12, justifyContent: 'center', alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E5E7EB' }}>
+                          {renderMatrixDateCell(
+                            company.publicLiabilityExpiry || company.public_liability_expiry,
+                            { highlightOverdue: true },
+                          )}
+                        </View>
+                        <View style={{ width: 140, padding: 12, justifyContent: 'center', alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E5E7EB' }}>
+                          {renderMatrixDateCell(
+                            company.accreditationNextReminderAt || company.accreditation_next_reminder_at,
+                          )}
+                        </View>
                         <TouchableOpacity
                           style={{ width: 150, padding: 12, justifyContent: 'center', alignItems: 'center', borderRightWidth: 1, borderRightColor: '#E5E7EB' }}
                           onPress={() => openTraining(company)}
