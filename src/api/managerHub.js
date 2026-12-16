@@ -10,7 +10,7 @@ import {
 import { getRequestingAdminId, isAdminSessionActive } from './contractorData';
 
 const COMPANY_MANAGER_COLUMNS =
-  'id, name, accredited_date, accreditation_status, accreditation_invitation_sent_at, accreditation_last_updated, public_liability_expiry, motor_vehicle_insurance_expiry, site_ids, in_radar, assigned_manager_id, assigned_hs_person_id, accreditation_rejection_reason, training_records_total, training_records_approved, training_matrices_total, training_matrices_approved';
+  'id, name, accredited_date, accreditation_status, accreditation_invitation_sent_at, accreditation_last_updated, accreditation_next_reminder_at, public_liability_expiry, motor_vehicle_insurance_expiry, site_ids, in_radar, assigned_manager_id, assigned_hs_person_id, accreditation_rejection_reason, training_records_total, training_records_approved, training_matrices_total, training_matrices_approved';
 
 function transformManagerCompany(company) {
   const status = resolveAccreditationDisplayStatus(company);
@@ -25,6 +25,9 @@ function transformManagerCompany(company) {
     siteIds: company.site_ids || [],
     site_ids: company.site_ids || [],
     publicLiabilityExpiry: company.public_liability_expiry || '',
+    public_liability_expiry: company.public_liability_expiry || '',
+    accreditationNextReminderAt: company.accreditation_next_reminder_at || null,
+    accreditation_next_reminder_at: company.accreditation_next_reminder_at || null,
     motorVehicleInsuranceExpiry: company.motor_vehicle_insurance_expiry || '',
     inRadar: company.in_radar !== false,
     accreditation_status: company.accreditation_status,
